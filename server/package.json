@@ -10,7 +10,12 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run tests",
-    "db:check": "tsx src/utils/db-check.ts"
+    "db:check": "tsx src/utils/db-check.ts",
+    "db:migrate:validate": "node --import tsx src/utils/migration-cli.ts validate",
+    "db:migrate:status": "node --import tsx src/utils/migration-cli.ts status",
+    "db:migrate": "node --import tsx src/utils/migration-cli.ts apply",
+    "db:schema:check": "node --import tsx src/utils/schema-check.ts",
+    "db:test": "vitest run integration/database.spec.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",

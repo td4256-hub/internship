@@ -1,5 +1,5 @@
-import { pool } from '../config/database.js'
-import { closeDatabase } from '../config/database.js'
+import { pool } from '../config/migration-database.js'
+import { closeDatabase } from '../config/migration-database.js'
 
 if (!pool) {
   console.error('DATABASE_URL is required. Copy server/.env.example to server/.env and add the Supabase transaction pooler URL.')

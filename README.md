@@ -9,7 +9,7 @@ Foundation for the VHIR ERP and Business Operations Management System. The curre
 
 ## Teammate onboarding
 
-1. Clone the repository and check out `feat/project-foundation`.
+1. Clone the repository and check out the shared working branch.
 2. Run `npm run setup` at the root. This installs both workspaces.
 3. Copy `client/.env.example` to `client/.env` and `server/.env.example` to `server/.env`.
 4. Fill in the Supabase project URL and publishable key in both files. Put the hosted PostgreSQL transaction pooler connection string (port 6543) in `server/.env` as `DATABASE_URL`. Keep the password and URL out of Git. Do not add `sslmode`, `sslrootcert`, or other SSL parameters to this URL; the server configures verified TLS itself.
@@ -33,6 +33,11 @@ The official Supabase root CA is tracked at `server/certificates/supabase-ca.crt
 | `npm run typecheck` | Type check both workspaces |
 | `npm run test` | Run API tests |
 | `npm run db:check` | Read-only PostgreSQL connectivity check |
+| `npm run db:migrate:validate` | Validate ordered migration files and checksums locally |
+| `npm run db:migrate:status` | Read-only hosted migration status |
+| `npm run db:migrate` | Apply new migrations after team review and authorization |
+| `npm run db:schema:check` | Verify live tables, history, RLS, grants and constraints without changes |
+| `npm run db:test` | Run rollback-only live PostgreSQL integrity tests |
 
 API: http://localhost:4000/api/v1/health. Vite proxies `/api` to the local server. `VITE_API_URL` defaults to `/api/v1`. Set `CLIENT_URL` to the exact browser origin if changing the client port. CORS allows that origin.
 
@@ -40,7 +45,13 @@ API: http://localhost:4000/api/v1/health. Vite proxies `/api` to the local serve
 
 - `client/src`: React entry, temporary screen, styles, reusable UI, routes, context, hooks, API and Supabase clients.
 - `server/src/config`: validated environment and external clients; `middleware`: cross-cutting HTTP behavior; `routes` and `controllers`: REST transport; `services`: business operations; `models`: data access; `validators`: Zod schemas.
-- `server/database`: future reviewed migrations and seeds. No schema changes are part of this milestone.
+- `server/database`: applied migration history in SQL files and future reviewed migrations and seeds.
 - `server/tests`: API tests; `docs`: requirements, architecture, database, workflows, design and API notes.
+
+## Database foundation
+
+SETUP-06 applied the original 10 ordered SQL migrations plus corrective migration 011 for 24 application tables under `server/database/migrations` to the shared development Supabase database. Read [schema mapping](docs/database/schema-mapping.md), [migration instructions](docs/database/migrations.md), [Round 2 verification report](docs/database/round-2-report.md) and [remaining checklist](docs/database/round-2-checklist.md) before proposing schema changes. The migration tool uses transaction-scoped locking with the Supabase transaction pooler. Coordinate one migration owner per change and never edit an applied migration.
+
+`DATABASE_URL` is the privileged migration/check connection and is imported only by database maintenance commands. Normal API startup does not load it. The database has a `vhir_runtime` role with no login, no RLS bypass and no business table grants. Future business APIs require a separate limited login and approved grants before they can access data. Do not put a privileged database URL in a future API runtime variable. Application identities reference `auth.users`; ordinary roles cannot query the Auth schema. Authorized user management must retrieve email through a trusted server-side Supabase Auth Admin integration or narrowly reviewed function, never by granting broad `auth.users` access.
 
 The repository is public. Never add real environment files, credentials, private company documents, or customer data. Supabase Auth and privileged backend operations are future work.
