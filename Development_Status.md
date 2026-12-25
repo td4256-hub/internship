@@ -23,12 +23,16 @@
 - Connection string inspected for SSL query parameters: none present; future conflicting SSL parameters are rejected.
 - After certificate integration: builds, lint, TypeScript checks and API test passed.
 - No local database service or dependency is required. Local environment files are ignored by Git.
+- SETUP-06 execution: original ten migrations plus forward-only stock correction 011 applied. Live catalog: 24 application tables, 46 FKs, 52 checks, 16 unique constraints, 24 PKs, 67 indexes, 5 restricted RLS policies. Existing automated suite: 6 tests passed; rollback-only integration suite: 21 tests passed; status shows 11 applied and 0 pending; replay applied 0. Zero synthetic application rows remain. Builds, lint, type checks, connectivity, API health and frontend proxy passed. Full limits are recorded in `docs/database/round-2-report.md`.
 
-## Remaining blockers
+## Remaining work
 
-- Supabase project and team access were reported, not independently verified. No technical blocker remains for PostgreSQL connectivity.
+- The project has no Auth users. Positive tests requiring an Auth-linked application user remain pending; no Supabase-managed Auth record was changed for testing.
+- `vhir_runtime` is a no-login, no-bypass-RLS role without business grants. A separate runtime login, approved grants and server-side authorization are required before business APIs.
+- Business policies listed in `docs/database/schema-mapping.md` remain open.
 
 ## Upcoming milestones
 
-- Review requirements and schema before any database migrations.
+- SETUP-06 database foundation applied to shared development Supabase; continue Auth-linked positive and business transaction verification in an approved isolated environment.
+- Prepare restricted runtime credentials and business APIs only after access and policy review.
 - Implement authentication and RBAC, then approved ERP modules and final UI in separate milestones.
