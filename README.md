@@ -12,7 +12,7 @@ Foundation for the VHIR ERP and Business Operations Management System. The curre
 1. Clone the repository and check out the shared working branch.
 2. Run `npm run setup` at the root. This installs both workspaces.
 3. Copy `client/.env.example` to `client/.env` and `server/.env.example` to `server/.env`.
-4. Fill in the Supabase project URL and publishable key in both files. Put the hosted PostgreSQL transaction pooler connection string (port 6543) in `server/.env` as `DATABASE_URL`. Keep the password and URL out of Git. Do not add `sslmode`, `sslrootcert`, or other SSL parameters to this URL; the server configures verified TLS itself.
+4. Fill in the Supabase project URL and publishable key in both files. Put the restricted runtime transaction pooler connection string (port 6543) in `server/.env` as `RUNTIME_DATABASE_URL`. `DATABASE_URL` is for maintenance commands only. Keep passwords and URLs out of Git. Do not add `sslmode`, `sslrootcert`, or other SSL parameters; the server configures verified TLS itself.
 5. Run `npm run db:check` to verify the hosted database, then `npm run dev`.
 6. Open http://localhost:5173. The temporary screen should display “API connected”.
 
@@ -52,6 +52,10 @@ API: http://localhost:4000/api/v1/health. Vite proxies `/api` to the local serve
 
 SETUP-06 applied the original 10 ordered SQL migrations plus corrective migration 011 for 24 application tables under `server/database/migrations` to the shared development Supabase database. Read [schema mapping](docs/database/schema-mapping.md), [migration instructions](docs/database/migrations.md), [Round 2 verification report](docs/database/round-2-report.md) and [remaining checklist](docs/database/round-2-checklist.md) before proposing schema changes. The migration tool uses transaction-scoped locking with the Supabase transaction pooler. Coordinate one migration owner per change and never edit an applied migration.
 
-`DATABASE_URL` is the privileged migration/check connection and is imported only by database maintenance commands. Normal API startup does not load it. The database has a `vhir_runtime` role with no login, no RLS bypass and no business table grants. Future business APIs require a separate limited login and approved grants before they can access data. Do not put a privileged database URL in a future API runtime variable. Application identities reference `auth.users`; ordinary roles cannot query the Auth schema. Authorized user management must retrieve email through a trusted server-side Supabase Auth Admin integration or narrowly reviewed function, never by granting broad `auth.users` access.
+`DATABASE_URL` is the privileged migration/check connection and is imported only by database maintenance commands. Normal API startup does not load it. The database has a `vhir_runtime` role with no login or RLS bypass. Migration 012 grants it limited access to the four auth/RBAC tables. Business tables still require separately reviewed grants and server-side authorization. Do not put a privileged database URL in an API runtime variable. Application identities reference `auth.users`; ordinary roles cannot query the Auth schema. Authorized user management must retrieve email through a trusted server-side Supabase Auth Admin integration or narrowly reviewed function, never by granting broad `auth.users` access.
 
-The repository is public. Never add real environment files, credentials, private company documents, or customer data. Supabase Auth and privileged backend operations are future work.
+The repository is public. Never add real environment files, credentials, private company documents, or customer data.
+
+## Authentication setup
+
+See [API contract](docs/api-auth-contract.md). The client requires `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. The API requires `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and restricted `RUNTIME_DATABASE_URL`; `SUPABASE_SERVICE_ROLE_KEY` is server-only and required for account invitations. `DATABASE_URL` remains maintenance-only. Migration 012 is applied and a restricted runtime login and first owner are configured in this development environment. No public self-registration exists.

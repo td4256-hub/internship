@@ -25,14 +25,10 @@
 - No local database service or dependency is required. Local environment files are ignored by Git.
 - SETUP-06 execution: original ten migrations plus forward-only stock correction 011 applied. Live catalog: 24 application tables, 46 FKs, 52 checks, 16 unique constraints, 24 PKs, 67 indexes, 5 restricted RLS policies. Existing automated suite: 6 tests passed; rollback-only integration suite: 21 tests passed; status shows 11 applied and 0 pending; replay applied 0. Zero synthetic application rows remain. Builds, lint, type checks, connectivity, API health and frontend proxy passed. Full limits are recorded in `docs/database/round-2-report.md`.
 
-## Remaining work
+## AUTH-01–03 current status
 
-- The project has no Auth users. Positive tests requiring an Auth-linked application user remain pending; no Supabase-managed Auth record was changed for testing.
-- `vhir_runtime` is a no-login, no-bypass-RLS role without business grants. A separate runtime login, approved grants and server-side authorization are required before business APIs.
-- Business policies listed in `docs/database/schema-mapping.md` remain open.
-
-## Upcoming milestones
-
-- SETUP-06 database foundation applied to shared development Supabase; continue Auth-linked positive and business transaction verification in an approved isolated environment.
-- Prepare restricted runtime credentials and business APIs only after access and policy review.
-- Implement authentication and RBAC, then approved ERP modules and final UI in separate milestones.
+- Supabase sign-in, session restoration, sign-out, protected route, bearer verification, active application user lookup, account management endpoints and deny-by-default permission middleware are implemented. A duplicate router discovered during browser sign-in was fixed.
+- Migration 012 was applied with explicit authorization: 12 applied, 0 pending. Live schema check passed for 24 tables, 11 RLS policies, 46 FKs, 52 checks, 16 unique constraints, 24 PKs and 67 indexes. The restricted runtime login uses verified TLS, has `vhir_runtime` membership, and passed startup privilege checks. Its secret URL is only in ignored `server/.env`.
+- The first owner Auth identity and matching active `business_owner` application user were created with user authorization. Restricted runtime lookup confirms `users.read`, `users.create` and `users.manage`. The user confirmed live browser sign-in, `/auth/me` returning `business_owner`, authenticated `/users` returning 200, and sign-out redirecting to `/sign-in`. No browser session token was shared with this workspace.
+- Build, lint, typecheck, migration validation and 13 local tests passed. Local tests mock Auth; they are distinct from live browser checks. The server Auth Admin key is not yet configured, so account invitations are not live-tested.
+- The business permission matrix and policies in `docs/database/schema-mapping.md` remain open. No business grants or APIs were added.
