@@ -7,7 +7,9 @@ const schema = z.object({
   CLIENT_URL: z.url().default('http://localhost:5173'),
   SUPABASE_URL: z.union([z.url(), z.literal('')]).optional(),
   SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
-  DATABASE_URL: z.string().optional(),
+  DATABASE_URL: z.string().optional(), // maintenance commands only
+  RUNTIME_DATABASE_URL: z.string().optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
 })
 
 export const env = schema.parse(process.env)

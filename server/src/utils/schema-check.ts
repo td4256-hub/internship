@@ -21,14 +21,21 @@ try {
   if (actual.rows.some((row) => !row.relrowsecurity)) throw new Error('RLS disabled on an application table')
   const policies = await pool.query<{ tablename: string; policyname: string; roles: string[] }>(`
     SELECT tablename, policyname, roles::text[] AS roles FROM pg_policies WHERE schemaname = 'public' ORDER BY policyname`)
-  const expectedPolicies = ['draft_inventory_delete','draft_inventory_insert','draft_inventory_read','draft_inventory_update','inventory_balances_read']
-  if (JSON.stringify(policies.rows.map((row) => row.policyname).sort()) !== JSON.stringify(expectedPolicies)) throw new Error('Unexpected RLS policies')
-  if (policies.rows.some((row) => row.roles.some((role) => role !== 'authenticated'))) throw new Error('Non-authenticated policy found')
+  const expectedPolicies = ['draft_inventory_delete','draft_inventory_insert','draft_inventory_read','draft_inventory_update','inventory_balances_read',
+    'runtime_users_select','runtime_users_insert','runtime_users_update','runtime_roles_select','runtime_permissions_select','runtime_role_permissions_select']
+  if (JSON.stringify(policies.rows.map((row) => row.policyname).sort()) !== JSON.stringify(expectedPolicies.sort())) throw new Error('Unexpected RLS policies')
+  if (policies.rows.some((row) => row.roles.some((role) => role !== (row.policyname.startsWith('runtime_') ? 'vhir_runtime' : 'authenticated')))) throw new Error('Unexpected policy role')
   for (const table of tables) {
-    for (const role of ['anon','service_role','vhir_runtime']) {
+    for (const role of ['anon','service_role']) {
       const rights = await pool.query<{ allowed: boolean }>('SELECT has_table_privilege($1, $2, $3) AS allowed', [role, `public.${table}`, 'SELECT,INSERT,UPDATE,DELETE'])
       if (rights.rows[0].allowed) throw new Error(`${role} has unexpected table access: ${table}`)
     }
+    const runtimeRights = await pool.query<{ select: boolean; insert: boolean; update: boolean; delete: boolean }>(
+      'SELECT has_table_privilege($1,$2,$3) AS select, has_any_column_privilege($1,$2,$4) AS insert, has_any_column_privilege($1,$2,$5) AS update, has_table_privilege($1,$2,$6) AS delete',
+      ['vhir_runtime', `public.${table}`, 'SELECT', 'INSERT', 'UPDATE', 'DELETE'])
+    const rights = runtimeRights.rows[0]
+    const authTable = ['users','roles','permissions','role_permissions'].includes(table)
+    if (rights.select !== authTable || rights.insert !== (table === 'users') || rights.update !== (table === 'users') || rights.delete) throw new Error(`Unexpected runtime grants: ${table}`)
     if (table !== 'draft_inventory' && table !== 'inventory_balances') {
       const rights = await pool.query<{ allowed: boolean }>('SELECT has_table_privilege($1, $2, $3) AS allowed', ['authenticated', `public.${table}`, 'SELECT,INSERT,UPDATE,DELETE'])
       if (rights.rows[0].allowed) throw new Error(`authenticated has unexpected access: ${table}`)
