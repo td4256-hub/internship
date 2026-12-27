@@ -1,28 +1,49 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode, type FormEvent, type ChangeEvent } from 'react'
 import { calculate } from '../../../server/src/sales/money.js'
 import './sales.css'
 
+// Read models returned by the sales API. Directory rows use the fields belonging
+// to their resource; invoice details additionally carry their immutable item list.
+type Row = {
+  customer_id: string; customer_name: string; email: string; phone: string; billing_address: string;
+  is_active: boolean; product_id: string; product_name: string; sku: string; category_id: string;
+  category_name: string; unit: string; selling_price: string; invoice_id: string; invoice_item_id: string;
+  invoice_number: string | null; invoice_status: string; approval_status: string; date_text: string;
+  due_text: string; grand_total: string; subtotal: string; discount_amount: string; tax_amount: string;
+  discount_percent: string | null; demo_tax_percent: string | null; rejection_reason: string;
+  revision: number; items: Row[]; quantity: string; unit_price: string; line_total: string;
+}
+type Resource = 'customers' | 'products' | 'invoices'
+type Api = <T>(path: string, method?: string, body?: unknown, signal?: AbortSignal) => Promise<T>
+type Page = { rows: Row[]; more: boolean }
+type Policy = { demoTax: string; maxDiscount: string }
+type Totals = { subtotal?: string; discount_amount?: string; taxable?: string; tax_amount?: string; grand_total?: string }
+type Save = (type: Resource, key: string | undefined, data: unknown) => void
+type DirectoryProps = { api: Api; type: Resource; choose: (row: Row) => void; picking?: boolean; selected?: string[] }
+type View = { mode?: 'list' | 'view' | 'edit'; type?: Resource; id?: string; notice?: string; row?: Row }
+const message = (error: unknown) => error instanceof Error ? error.message : 'Could not load sales data'
+
 const endpoint = import.meta.env.VITE_API_URL || '/api/v1'
-const reference = (row) => row.invoice_number || row.invoice_id.slice(0, 8)
-const label = (value) => value.replaceAll('_', ' ')
+const reference = (row: Row) => row.invoice_number || row.invoice_id.slice(0, 8)
+const label = (value: string) => value.replaceAll('_', ' ')
 const names = {
   customers: 'Customers',
   products: 'Products',
   invoices: 'Invoices',
 }
-function useData(api, path, scope = null) {
-  const [result, set] = useState({})
+function useData<T>(api: Api, path: string | null, scope: unknown = null) {
+  const [result, set] = useState<{scope?: unknown; path?: string; data?: T; error?: string}>({})
   useEffect(() => {
     if (!path) return
     const ctrl = new AbortController()
     const timer = setTimeout(
       () =>
-        api(path, undefined, undefined, ctrl.signal)
+        api<T>(path, undefined, undefined, ctrl.signal)
           .then((data) => {
             if (!ctrl.signal.aborted) set({ scope, path, data })
           })
           .catch((e) => {
-            if (!ctrl.signal.aborted) set({ scope, path, error: e.message })
+            if (!ctrl.signal.aborted) set({ scope, path, error: message(e) })
           }),
       180,
     )
@@ -33,17 +54,17 @@ function useData(api, path, scope = null) {
   }, [api, path, scope])
   return result.scope === scope && result.path === path ? result : {}
 }
-function Wait({ error }) {
+function Wait({ error }: {error?: string}) {
   return error ? <p role="alert">{error}</p> : <p role="status">Loading…</p>
 }
-function money(value) {
+function money(value: string | string[] | null | undefined) {
   if (value == null || value === '—') return '—'
   const [rupees, paise = '00'] = String(value).split('.')
   return (
     '₹' + BigInt(rupees).toLocaleString('en-IN') + '.' + paise.padEnd(2, '0')
   )
 }
-function NavIcon({ name }) {
+function NavIcon({ name }: {name: Resource}) {
   const paths = {
     customers:
       'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M17 4a4 4 0 0 1 0 7 M18 15a4 4 0 0 1 4 4v2',
@@ -67,14 +88,14 @@ function NavIcon({ name }) {
     </svg>
   )
 }
-function Badge({ children }) {
+function Badge({ children }: {children: ReactNode}) {
   return (
     <span className="badge" data-state={String(children).toLowerCase()}>
       {children}
     </span>
   )
 }
-function Contact({ row }) {
+function Contact({ row }: {row: Partial<Row>}) {
   return (
     <div className="space-y-1">
       <strong>{row.customer_name}</strong>
@@ -83,16 +104,16 @@ function Contact({ row }) {
     </div>
   )
 }
-function Directory({ api, type, choose, picking = false, selected = [] }) {
-  const [filters, set] = useState({})
+function Directory({ api, type, choose, picking = false, selected = [] }: DirectoryProps) {
+  const [filters, set] = useState<Record<string,string>>({})
   const [offset, move] = useState(0)
-  const args = new URLSearchParams({ ...filters, offset, limit: 10 })
-  const { data, error } = useData(api, type + '?' + args)
-  const categories = useData(api, type === 'products' ? 'categories' : null)
-  function field(key) {
+  const args = new URLSearchParams({ ...filters, offset: String(offset), limit: '10' })
+  const { data, error } = useData<Page>(api, type + '?' + args)
+  const categories = useData<Row[]>(api, type === 'products' ? 'categories' : null)
+  function field(key: string) {
     return {
       value: filters[key] || '',
-      onChange: (e) => {
+      onChange: (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const next = { ...filters }
         if (e.target.value) next[key] = e.target.value
         else delete next[key]
@@ -101,7 +122,7 @@ function Directory({ api, type, choose, picking = false, selected = [] }) {
       },
     }
   }
-  function options(key, title, values) {
+  function options(key: string, title: string, values: string[][]) {
     return (
       <label>
         {title}
@@ -220,7 +241,7 @@ function Directory({ api, type, choose, picking = false, selected = [] }) {
                             r.sku,
                             r.product_name,
                             r.category_name,
-                            r.is_stock_item ? 'Goods' : 'Service',
+                            'Goods',
                             r.unit,
                             money(r.selling_price),
                           ]
@@ -275,12 +296,12 @@ function Directory({ api, type, choose, picking = false, selected = [] }) {
     </section>
   )
 }
-function Picker({ close, ...props }) {
-  const dialog = useRef(null)
+function Picker({ close, ...props }: DirectoryProps & {close: () => void}) {
+  const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const el = dialog.current
-    el.showModal()
-    return () => el.close()
+    el?.showModal()
+    return () => el?.close()
   }, [])
   return (
     <dialog ref={dialog} aria-label={names[props.type]} onCancel={close}>
@@ -294,7 +315,7 @@ function Picker({ close, ...props }) {
     </dialog>
   )
 }
-function Customer({ row = {}, save, busy, dirty }) {
+function Customer({ row = {}, save, busy, dirty }: {row?: Partial<Row>; save: Save; busy: boolean; dirty: () => void}) {
   return (
     <form
       className="card grid gap-4 max-w-2xl"
@@ -359,7 +380,7 @@ function Customer({ row = {}, save, busy, dirty }) {
     </form>
   )
 }
-function Summary({ totals }) {
+function Summary({ totals }: {totals?: Totals}) {
   return (
     <aside aria-live="polite" className="card self-start summary">
       <h2>Invoice summary</h2>
@@ -367,7 +388,7 @@ function Summary({ totals }) {
         subtotal: 'Subtotal',
         discount_amount: 'Discount',
         taxable: 'Taxable amount',
-        tax_amount: 'Demo tax',
+        tax_amount: 'Tax (pending approval)',
         grand_total: 'Grand total',
       }).map(([key, text]) => (
         <div
@@ -375,44 +396,44 @@ function Summary({ totals }) {
           className="flex justify-between gap-4 py-3 border-b border-stone-200 last:border-none last:text-lg last:font-bold"
         >
           <span>{text}</span>
-          <span>{money(totals?.[key])}</span>
+          <span>{money(totals?.[key as keyof Totals])}</span>
         </div>
       ))}
     </aside>
   )
 }
-function Editor({ api, row, save, dirty, busy }) {
+function Editor({ api, row, save, dirty, busy }: {api: Api; row?: Row; save: Save; dirty: () => void; busy: boolean}) {
   const [customer, pick] = useState(row?.customer_id ? row : null)
   const [items, change] = useState(row?.items || [])
   const [discount, set] = useState(row?.discount_percent || '0')
-  const [modal, show] = useState(null)
-  const { data: policy, error } = useData(api, 'invoices/policy')
+  const [modal, show] = useState<'customers' | 'products' | null>(null)
+  const { data: policy, error } = useData<Policy>(api, 'invoices/policy')
   const [date, setDate] = useState(
     row?.date_text || new Date().toLocaleDateString('sv-SE'),
   )
   if (!policy) return <Wait error={error} />
-  let totals, problem
+  let totals: ReturnType<typeof calculate> | undefined, problem: string | undefined
   try {
     if (Number(discount) > Number(policy.maxDiscount))
       throw Error('Discount exceeds the ' + policy.maxDiscount + '% limit.')
     totals = calculate(items, discount, policy.demoTax)
   } catch (e) {
-    problem = e.message
+    problem = message(e)
   }
-  function update(next) {
+  function update(next: Row[]) {
     change(next)
     dirty()
   }
-  function submit(e) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const due = new FormData(e.currentTarget).get('due')
     save('invoices', row?.invoice_id, {
-      customer_id: customer.customer_id,
+      customer_id: customer!.customer_id,
       invoice_date: date,
       due_date: due || null,
       revision: row?.revision,
       discount_percent: discount,
-      demo_tax_percent: policy.demoTax,
+      demo_tax_percent: policy!.demoTax,
       items: items.map(({ product_id, quantity }) => ({
         product_id,
         quantity,
@@ -455,7 +476,7 @@ function Editor({ api, row, save, dirty, busy }) {
             </label>
           </div>
           <h2>Line items</h2>
-          {!items.length && <p>Add a product or service to start.</p>}
+          {!items.length && <p>Add a product to start.</p>}
           {items.map((item, i) => (
             <div
               className="flex flex-wrap gap-4 items-center border-b border-stone-200 pb-3"
@@ -464,7 +485,7 @@ function Editor({ api, row, save, dirty, busy }) {
               <div className="grow">
                 <strong>{item.product_name}</strong>
                 <p>
-                  {item.sku} · {item.is_stock_item ? 'Goods' : 'Service'} ·{' '}
+                  {item.sku} · {'Goods'} ·{' '}
                   {money(item.unit_price)} {item.unit && ' / ' + item.unit}
                 </p>
               </div>
@@ -497,7 +518,7 @@ function Editor({ api, row, save, dirty, busy }) {
             </div>
           ))}
           <button type="button" onClick={() => show('products')}>
-            + Add products or services
+            + Add products
           </button>
           <div className="flex items-center flex-wrap gap-4">
             <label>
@@ -507,13 +528,14 @@ function Editor({ api, row, save, dirty, busy }) {
                 value={discount}
                 min="0"
                 max={policy.maxDiscount}
+                disabled={policy.maxDiscount === '0'}
                 required
                 step="0.01"
                 onChange={(e) => set(e.target.value)}
               />
             </label>
             <p>
-              Discount limit {policy.maxDiscount}% · Demo tax {policy.demoTax}%
+              Discount limit {policy.maxDiscount}% · Tax (pending approval) {policy.demoTax}%
               after discount
             </p>
           </div>
@@ -549,7 +571,7 @@ function Editor({ api, row, save, dirty, busy }) {
     </form>
   )
 }
-function Preview({ row, type, can, edit, busy, submit }) {
+function Preview({ row, type, can, edit, busy, submit }: {row: Row; type: Resource; can: (permission: string) => boolean; edit: () => void; busy: boolean; submit: (row: Row) => void}) {
   if (type === 'customers')
     return (
       <section className="card grid gap-4">
@@ -566,7 +588,7 @@ function Preview({ row, type, can, edit, busy, submit }) {
         <h2>{row.product_name}</h2>
         <p>
           {row.sku} · {row.category_name} ·{' '}
-          {row.is_stock_item ? 'Physical product' : 'Service'}
+          {'Physical product'}
         </p>
         <p>
           Selling price {money(row.selling_price)} {row.unit}
@@ -619,7 +641,7 @@ function Preview({ row, type, can, edit, busy, submit }) {
           </table>
         </div>
         <p>
-          Discount {row.discount_percent ?? '—'}% · Demo tax{' '}
+          Discount {row.discount_percent ?? '—'}% · Tax (pending approval){' '}
           {row.demo_tax_percent ?? '—'}%
         </p>
         <div className="flex flex-wrap gap-3">
@@ -652,16 +674,16 @@ function Preview({ row, type, can, edit, busy, submit }) {
           taxable:
             row.discount_percent == null
               ? '—'
-              : calculate(row.items, row.discount_percent, row.demo_tax_percent)
+              : calculate(row.items, row.discount_percent ?? '0', row.demo_tax_percent ?? '0')
                   .taxable,
         }}
       />
     </div>
   )
 }
-export default function Sales({ token, signOut }) {
+export default function Sales({ token, signOut }: {token: string; signOut: () => void}) {
   const api = useCallback(
-    async (path, method = 'GET', body, signal) => {
+    async <T,>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> => {
       const response = await fetch(endpoint + '/' + path, {
         method,
         signal,
@@ -678,52 +700,52 @@ export default function Sales({ token, signOut }) {
     },
     [token],
   )
-  const { data: user, error } = useData(api, 'auth/me')
-  const can = (p) => user?.permissions.includes(p)
-  const tabs = Object.keys(names).filter(
+  const { data: user, error } = useData<{permissions: string[]; fullName: string}>(api, 'auth/me')
+  const can = (p: string) => user?.permissions.includes(p) ?? false
+  const tabs = (Object.keys(names) as Resource[]).filter(
     (t) =>
       can(t + '.read') &&
       (t !== 'invoices' || (can('customers.read') && can('products.read'))),
   )
-  const [view, setView] = useState({})
+  const [view, setView] = useState<View>({})
   const [busy, lock] = useState(false)
   const [failure, warn] = useState('')
   const dirty = useRef(false)
   useEffect(() => {
-    function protect(e) {
+    function protect(e: BeforeUnloadEvent) {
       if (dirty.current) {
         e.preventDefault()
-        e.returnValue = true
+        e.returnValue = ''
       }
     }
     window.addEventListener('beforeunload', protect)
     return () => window.removeEventListener('beforeunload', protect)
   }, [])
   const { mode = 'list', type = tabs[0], id, notice } = view
-  const details = useData(api, id ? type + '/' + id : null, view)
+  const details = useData<Row>(api, id ? type + '/' + id : null, view)
   if (!user) return <Wait error={error} />
   function leave() {
     return (
       !busy && (!dirty.current || window.confirm('Discard unsaved changes?'))
     )
   }
-  function go(next) {
+  function go(next: View) {
     if (leave()) {
       dirty.current = false
       warn('')
       setView(next)
     }
   }
-  async function write(path, method, body, next) {
+  async function write(path: string, method: string, body: unknown, next: View) {
     if (busy) return
     lock(true)
     warn('')
     try {
-      const row = await api(path, method, body)
+      const row = await api<Row>(path, method, body)
       dirty.current = false
       setView({ ...next, mode: 'view', row })
     } catch (e) {
-      warn(e.message)
+      warn(message(e))
     } finally {
       lock(false)
     }
@@ -739,14 +761,14 @@ export default function Sales({ token, signOut }) {
     },
     can,
     edit: () => go({ type, mode: 'edit', row }),
-    submit: (r) =>
+    submit: (r: Row) =>
       write(
         'invoices/' + r.invoice_id + '/submit',
         'POST',
         { revision: r.revision },
         { type, notice: 'Submitted for owner approval.' },
       ),
-    save: (t, key, data) =>
+    save: (t: Resource, key: string | undefined, data: unknown) =>
       write(t + (key ? '/' + key : ''), key ? 'PATCH' : 'POST', data, {
         type: t,
         notice:
@@ -822,15 +844,15 @@ export default function Sales({ token, signOut }) {
               <Directory
                 key={type}
                 api={api}
-                type={type}
+                type={type!}
                 choose={(r) =>
-                  go({ type, mode: 'view', id: r[type.slice(0, -1) + '_id'] })
+                  go({ type, mode: 'view', id: type === 'customers' ? r.customer_id : type === 'products' ? r.product_id : r.invoice_id })
                 }
               />
             ) : id && !row ? (
               <Wait error={details.error} />
             ) : mode === 'view' ? (
-              <Preview {...props} />
+              <Preview {...props} row={row!} type={type!} />
             ) : type === 'customers' ? (
               <Customer {...props} />
             ) : (

@@ -42,7 +42,7 @@ it('normalizes, reads and edits customers without deleting history', async () =>
   await api('post', 'customers')
     .send({ customer_name: '  Sample  Co ' })
     .expect(201)
-  expect(db.query.mock.calls[0][1]).toEqual(['Sample Co'])
+  expect(db.query).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO public.customers'), ['Sample Co'])
   await api('get', 'customers/' + id).expect(200)
   await api('patch', 'customers/' + id)
     .send({ is_active: false })
@@ -58,7 +58,7 @@ it.each([
 })
 it('binds catalogue filters and handles missing references', async () => {
   await api('get', 'products?category=' + id + '&search=sku').expect(200)
-  expect(db.query.mock.calls[0][1]).toEqual(['sku', id, 16, 0])
+  expect(db.query).toHaveBeenCalledWith(expect.stringContaining('FROM public.products'), ['sku', id, 16, 0])
   for (const path of ['customers', 'products'])
     await api('get', path + '/' + id).expect(404)
 })
@@ -260,4 +260,32 @@ it('uses bound parameters for sorting, approval, status, dates and pagination', 
     ['alpha', 'submitted', 'pending', '2026-01-01', '2026-12-31', 11, 20],
   )
   await api('get', 'invoices?from=2026-02-01&to=2026-01-01').expect(400)
+})
+
+it('keeps unapproved rates disabled even if demo environment variables are set', async () => {
+  vi.stubEnv('SALES_MAX_DISCOUNT_PERCENT', '10')
+  vi.stubEnv('SALES_DEMO_TAX_PERCENT', '5')
+  try {
+    const result = await api('get', 'invoices/policy').expect(200)
+    expect(result.body.data).toEqual({demoTax: '0', maxDiscount: '0'})
+    fixture()
+    await api('post', 'invoices').send({...body, discount_percent: '10', demo_tax_percent: '5'}).expect(400)
+  } finally { vi.unstubAllEnvs() }
+})
+it('denies inactive identities before any sales query', async () => {
+  authDependencies.findUser.mockResolvedValue(null)
+  await api('post', 'invoices').send(body).expect(403)
+  expect(db.query).not.toHaveBeenCalled()
+})
+it('maps transaction conflicts to reloadable 409 responses', async () => {
+  db.query.mockRejectedValueOnce(Object.assign(Error('private SQL'), {code:'40001'}))
+  const result = await api('post', 'invoices').send(body).expect(409)
+  expect(result.text).not.toContain('private SQL')
+})
+it('uses the authenticated actor only inside a transaction and releases connections', async () => {
+  await api('get','products').expect(200)
+  expect(db.query.mock.calls[0][0]).toBe('BEGIN ISOLATION LEVEL REPEATABLE READ')
+  expect(db.query.mock.calls[1]).toEqual(["SELECT set_config('vhir.actor_id', $1, true)", [id]])
+  expect(db.query).toHaveBeenLastCalledWith('COMMIT')
+  expect(db.release).toHaveBeenCalled()
 })

@@ -1,19 +1,22 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { runtimePool } from '../config/runtime-database.js'
 export function fail(message, status = 400) {
   throw Object.assign(new Error(message), { salesStatus: status })
 }
+const context = new AsyncLocalStorage()
 export function connection() {
-  return runtimePool ?? fail('Sales database unavailable', 503)
+  return context.getStore() ?? runtimePool ?? fail('Sales database unavailable', 503)
 }
 export async function one(db, sql, args) {
   const { rows } = await db.query(sql, args)
   return rows[0] ?? fail('Record not found', 404)
 }
 export async function transaction(work) {
+  if (context.getStore()) return work(context.getStore())
   const db = await connection().connect()
   let broken = false
   try {
-    await db.query('BEGIN')
+    await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ')
     const value = await work(db)
     await db.query('COMMIT')
     return value
@@ -27,6 +30,12 @@ export async function transaction(work) {
   } finally {
     db.release(broken)
   }
+}
+export async function withSalesActor(actor, work) {
+  return transaction(async (db) => {
+    await db.query("SELECT set_config('vhir.actor_id', $1, true)", [actor])
+    return context.run(db, work)
+  })
 }
 export async function page(sql, args, { limit, offset }) {
   const { rows } = await connection().query(

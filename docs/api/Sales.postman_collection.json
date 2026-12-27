@@ -359,7 +359,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"10\",\n  \"demo_tax_percent\": \"5\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    },\n    {\n      \"quantity\": 1,\n      \"product_id\": \"{{product3}}\"\n    }\n  ],\n  \"unit_price\": 1\n}"
+          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"0\",\n  \"demo_tax_percent\": \"0\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    },\n    {\n      \"quantity\": 1,\n      \"product_id\": \"{{product3}}\"\n    }\n  ],\n  \"unit_price\": 1\n}"
         }
       },
       "event": [
@@ -396,7 +396,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"10\",\n  \"demo_tax_percent\": \"5\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    },\n    {\n      \"quantity\": 1,\n      \"product_id\": \"{{product3}}\"\n    }\n  ]\n}"
+          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"0\",\n  \"demo_tax_percent\": \"0\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    },\n    {\n      \"quantity\": 1,\n      \"product_id\": \"{{product3}}\"\n    }\n  ]\n}"
         }
       },
       "event": [
@@ -405,7 +405,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"Create draft\",function(){pm.response.to.have.status(201);const d=pm.response.json().data;pm.environment.set('invoice',d.invoice_id);pm.expect(d.grand_total).to.eql('945.00');pm.expect(d.items.length).to.eql(3)})"
+              "pm.test(\"Create draft\",function(){pm.response.to.have.status(201);const d=pm.response.json().data;pm.environment.set('invoice',d.invoice_id);pm.expect(d.grand_total).to.eql('1000.00');pm.expect(d.items.length).to.eql(3)})"
             ]
           }
         }
@@ -446,7 +446,7 @@
       ]
     },
     {
-      "name": "Remove service",
+      "name": "Remove product",
       "request": {
         "method": "PATCH",
         "url": {
@@ -468,7 +468,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"10\",\n  \"demo_tax_percent\": \"5\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    }\n  ],\n  \"revision\": 1\n}"
+          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"0\",\n  \"demo_tax_percent\": \"0\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    }\n  ],\n  \"revision\": 1\n}"
         }
       },
       "event": [
@@ -477,7 +477,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"Remove service\",function(){pm.response.to.have.status(200);pm.expect(pm.response.json().data.items.length).to.eql(2)})"
+              "pm.test(\"Remove product\",function(){pm.response.to.have.status(200);pm.expect(pm.response.json().data.items.length).to.eql(2)})"
             ]
           }
         }
@@ -506,7 +506,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"10\",\n  \"demo_tax_percent\": \"5\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    },\n    {\n      \"quantity\": 1,\n      \"product_id\": \"{{product3}}\"\n    }\n  ],\n  \"revision\": 1\n}"
+          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"0\",\n  \"demo_tax_percent\": \"0\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    },\n    {\n      \"quantity\": 1,\n      \"product_id\": \"{{product3}}\"\n    }\n  ],\n  \"revision\": 1\n}"
         }
       },
       "event": [
@@ -522,7 +522,7 @@
       ]
     },
     {
-      "name": "Restore service",
+      "name": "Restore product",
       "request": {
         "method": "PATCH",
         "url": {
@@ -544,7 +544,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"10\",\n  \"demo_tax_percent\": \"5\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    },\n    {\n      \"quantity\": 1,\n      \"product_id\": \"{{product3}}\"\n    }\n  ],\n  \"revision\": 2\n}"
+          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"0\",\n  \"demo_tax_percent\": \"0\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    },\n    {\n      \"quantity\": 1,\n      \"product_id\": \"{{product3}}\"\n    }\n  ],\n  \"revision\": 2\n}"
         }
       },
       "event": [
@@ -553,7 +553,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"Restore service\",function(){pm.response.to.have.status(200);})"
+              "pm.test(\"Restore product\",function(){pm.response.to.have.status(200);})"
             ]
           }
         }
@@ -706,7 +706,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"10\",\n  \"demo_tax_percent\": \"5\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    },\n    {\n      \"quantity\": 1,\n      \"product_id\": \"{{product3}}\"\n    }\n  ],\n  \"revision\": 4\n}"
+          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"0\",\n  \"demo_tax_percent\": \"0\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    },\n    {\n      \"quantity\": 1,\n      \"product_id\": \"{{product3}}\"\n    }\n  ],\n  \"revision\": 4\n}"
         }
       },
       "event": [

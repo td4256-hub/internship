@@ -1,5 +1,5 @@
 // Decimal strings at both boundaries. PostgreSQL rounds positive numeric ties up.
-function scaled(value, precision, limit, label) {
+function scaled(value: string | number, precision: number, limit: bigint, label: string) {
   const input = String(value)
   if (!/^\d{1,14}(\.\d+)?$/.test(input) || input.length > 18)
     throw Error('Invalid ' + label)
@@ -11,12 +11,12 @@ function scaled(value, precision, limit, label) {
   return result
 }
 const max = 99999999999999n
-function format(value) {
+function format(value: bigint) {
   if (value > max) throw Error('Invoice amount exceeds storage limit')
   return String(value / 100n) + '.' + String(value % 100n).padStart(2, '0')
 }
-export const rate = (value) => scaled(value, 2, 10000n, 'percentage')
-export function calculate(items, discount = '0', tax = '0') {
+export const rate = (value: string | number) => scaled(value, 2, 10000n, 'percentage')
+export function calculate(items: {quantity: string | number; unit_price: string | number}[], discount: string | number = '0', tax: string | number = '0') {
   let subtotal = 0n
   const lines = items.map(({ quantity, unit_price }) => {
     const qty = scaled(quantity, 3, max, 'quantity')

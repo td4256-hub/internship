@@ -1,4 +1,4 @@
-import Sales from './sales/Sales.jsx'
+import Sales from './sales/Sales'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'

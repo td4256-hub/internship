@@ -13,3 +13,9 @@ coverage/
 
 # Internal company reference documents
 .project-context/
+
+# Local hosted integration fixture audit and credentials
+.sales-hosted-manifest.json
+
+# One-off hosted integration runners and audit artifacts
+.integration-local/
