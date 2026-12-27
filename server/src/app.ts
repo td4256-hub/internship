@@ -1,3 +1,4 @@
+import { salesRoutes } from './sales/routes.js'
 import express from 'express'
 import cors from 'cors'
 import { env } from './config/env.js'
@@ -9,4 +10,5 @@ app.use(cors({ origin: env.CLIENT_URL }))
 app.use(express.json())
 app.get('/api/v1/health', (_req, res) => res.json({ status: 'ok' }))
 app.use('/api/v1', authRoutes)
+app.use('/api/v1', salesRoutes)
 app.use(errorHandler)

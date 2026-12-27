@@ -1,0 +1,725 @@
+{
+  "info": {
+    "name": "Sales disposable test fixtures only",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Invalid customer",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/customers",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "customers"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customer_name\": \" \"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Invalid customer\",function(){pm.response.to.have.status(400);})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create sample customer",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/customers",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "customers"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customer_name\": \"Synthetic Sample\",\n  \"email\": \"sample@example.test\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Create sample customer\",function(){pm.response.to.have.status(201);pm.environment.set('customer',pm.response.json().data.customer_id)})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read customer",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/customers/{{customer}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "customers",
+            "{{customer}}"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Read customer\",function(){pm.response.to.have.status(200);})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Edit customer",
+      "request": {
+        "method": "PATCH",
+        "url": {
+          "raw": "{{baseUrl}}/customers/{{customer}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "customers",
+            "{{customer}}"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"billing_address\": \"Sample street\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Edit customer\",function(){pm.response.to.have.status(200);})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read customers?search=Synthetic",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/customers?search=Synthetic",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "customers"
+          ],
+          "query": [
+            {
+              "key": "search",
+              "value": "Synthetic"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Read customers?search=Synthetic\",function(){pm.response.to.have.status(200);})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read products?search=A",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/products?search=A",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "products"
+          ],
+          "query": [
+            {
+              "key": "search",
+              "value": "A"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Read products?search=A\",function(){pm.response.to.have.status(200);})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read products/{{product1}}",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/products/{{product1}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "products",
+            "{{product1}}"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Read products/{{product1}}\",function(){pm.response.to.have.status(200);})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read categories",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/categories",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "categories"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Read categories\",function(){pm.response.to.have.status(200);})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read invoices/policy",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/invoices/policy",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "invoices",
+            "policy"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Read invoices/policy\",function(){pm.response.to.have.status(200);})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject arbitrary price",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/invoices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "invoices"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"0\",\n  \"demo_tax_percent\": \"0\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    },\n    {\n      \"quantity\": 1,\n      \"product_id\": \"{{product3}}\"\n    }\n  ],\n  \"unit_price\": 1\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Reject arbitrary price\",function(){pm.response.to.have.status(400);})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create draft",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/invoices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "invoices"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"0\",\n  \"demo_tax_percent\": \"0\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    },\n    {\n      \"quantity\": 1,\n      \"product_id\": \"{{product3}}\"\n    }\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Create draft\",function(){pm.response.to.have.status(201);const d=pm.response.json().data;pm.environment.set('invoice',d.invoice_id);pm.expect(d.grand_total).to.eql('1000.00');pm.expect(d.items.length).to.eql(3)})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Retrieve draft",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/invoices/{{invoice}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "invoices",
+            "{{invoice}}"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Retrieve draft\",function(){pm.response.to.have.status(200);})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Remove product",
+      "request": {
+        "method": "PATCH",
+        "url": {
+          "raw": "{{baseUrl}}/invoices/{{invoice}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "invoices",
+            "{{invoice}}"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"0\",\n  \"demo_tax_percent\": \"0\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    }\n  ],\n  \"revision\": 1\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Remove product\",function(){pm.response.to.have.status(200);pm.expect(pm.response.json().data.items.length).to.eql(2)})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stale edit",
+      "request": {
+        "method": "PATCH",
+        "url": {
+          "raw": "{{baseUrl}}/invoices/{{invoice}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "invoices",
+            "{{invoice}}"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"0\",\n  \"demo_tax_percent\": \"0\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    },\n    {\n      \"quantity\": 1,\n      \"product_id\": \"{{product3}}\"\n    }\n  ],\n  \"revision\": 1\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Stale edit\",function(){pm.response.to.have.status(409);})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restore product",
+      "request": {
+        "method": "PATCH",
+        "url": {
+          "raw": "{{baseUrl}}/invoices/{{invoice}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "invoices",
+            "{{invoice}}"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"0\",\n  \"demo_tax_percent\": \"0\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    },\n    {\n      \"quantity\": 1,\n      \"product_id\": \"{{product3}}\"\n    }\n  ],\n  \"revision\": 2\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Restore product\",function(){pm.response.to.have.status(200);})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Filter drafts",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/invoices?search=Synthetic&status=draft&from=2026-12-01",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "invoices"
+          ],
+          "query": [
+            {
+              "key": "search",
+              "value": "Synthetic"
+            },
+            {
+              "key": "status",
+              "value": "draft"
+            },
+            {
+              "key": "from",
+              "value": "2026-12-01"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Filter drafts\",function(){pm.response.to.have.status(200);})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Submit once",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/invoices/{{invoice}}/submit",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "invoices",
+            "{{invoice}}",
+            "submit"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": 3\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Submit once\",function(){pm.response.to.have.status(200);pm.expect(pm.response.json().data.approval_status).to.eql('pending')})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject duplicate",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/invoices/{{invoice}}/submit",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "invoices",
+            "{{invoice}}",
+            "submit"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": 3\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Reject duplicate\",function(){pm.response.to.have.status(409);})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject locked edit",
+      "request": {
+        "method": "PATCH",
+        "url": {
+          "raw": "{{baseUrl}}/invoices/{{invoice}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "invoices",
+            "{{invoice}}"
+          ],
+          "query": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customer_id\": \"{{customer}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-01\",\n  \"discount_percent\": \"0\",\n  \"demo_tax_percent\": \"0\",\n  \"items\": [\n    {\n      \"quantity\": 3,\n      \"product_id\": \"{{product1}}\"\n    },\n    {\n      \"quantity\": 2,\n      \"product_id\": \"{{product2}}\"\n    },\n    {\n      \"quantity\": 1,\n      \"product_id\": \"{{product3}}\"\n    }\n  ],\n  \"revision\": 4\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Reject locked edit\",function(){pm.response.to.have.status(409);})"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
