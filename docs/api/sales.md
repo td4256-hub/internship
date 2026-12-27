@@ -37,3 +37,28 @@ Import both Sales.postman files into Postman. Use an approved disposable environ
 For the UI walkthrough, sign in, open Sales and billing, create a customer, then open Invoices and create a draft. Add quantities 3, 2 and 1 with a 10% discount. Verify 1,000 subtotal, 100 discount, 45 demo tax and 945 total. Save, refresh, locate the draft, edit and preview it. Submit once and confirm pending status with editing locked. Verify owner visibility with Dev when available.
 
 Synthetic browser captures show the [desktop editor](editor.png), [mobile editor](mobile.png) and [submitted invoice](submitted.png). The last capture follows a quantity change from two to one for the second product.
+
+## Hosted review and local demonstration
+
+Keep client/.env and server/.env ignored. Use the same project for the browser, Auth verification and restricted runtime. In the project dashboard use Settings → API Keys for the publishable key and Connect for the project URL and transaction pooler details. Never place a database URL or privileged key in Vite.
+
+| File | Configuration |
+| --- | --- |
+| client/.env | VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, VITE_API_URL=/api/v1 |
+| server/.env | SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, RUNTIME_DATABASE_URL, PORT=4000, CLIENT_URL=http://localhost:5173 |
+| Authorized maintenance environment only | DATABASE_URL for migration status, schema and verification scripts. Keep separate from the application runtime. |
+
+Prayas supplies the approved restricted login via the team's secret manager. Use the project's transaction pooler on 6543 with the matching login. Both pools read server/certificates/supabase-ca.crt and verify the TLS hostname. Omit SSL and TLS query options. Sales needs no Auth Admin key. Use a provisioned active test account with the six permissions above.
+
+From the repository root, run npm run db:migrate:validate. Authorized maintainers can run npm run db:migrate:status, npm run db:check and npm run db:schema:check. For the sales-specific inventory, change to server and run node --import tsx scripts/sales-review.js. It begins a read-only transaction and rolls back. Review table and column privileges alongside RLS. The report checks role metadata and cannot establish effective access by a signed-in user. The existing schema checker expects the original policy set. Prayas should update its expected inventory with any approved policy migration.
+
+Main ends at migration 012. Without 013 or equivalent, invoice_number is mandatory at draft creation and the new fields are absent. Check hosted migration history and equivalent columns before any approved rollout. Do not run write tests on the shared project. For a separately approved disposable target configure SALES_MAX_DISCOUNT_PERCENT=10 and SALES_DEMO_TAX_PERCENT=5 in its server environment, then run npm run dev from the root. Use the walkthrough above and re-open the invoice after signing out and back in. Compare lines, balances and approval history independently. Check that the invoice has no official number, stock movement or payment. Clear demo settings after testing.
+
+## Screenshot index
+
+Synthetic records and simulated Auth only.
+
+- [Customer list](customers.png), [new customer](new-customer.png), [edit](edit-customer.png), [details](customer.png)
+- [Products](products.png), [product details](product-detail.png), [picker](picker.png)
+- [Filtered invoices](invoices.png), [desktop](editor.png), [tablet](tablet.png), [mobile](mobile.png)
+- [Desktop preview](preview-desktop.png), [mobile preview](preview.png), [submission](submitted.png)
