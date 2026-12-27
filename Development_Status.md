@@ -32,3 +32,7 @@
 - The first owner Auth identity and matching active `business_owner` application user were created with user authorization. Restricted runtime lookup confirms `users.read`, `users.create` and `users.manage`. The user confirmed live browser sign-in, `/auth/me` returning `business_owner`, authenticated `/users` returning 200, and sign-out redirecting to `/sign-in`. No browser session token was shared with this workspace.
 - Build, lint, typecheck, migration validation and 13 local tests passed. Local tests mock Auth; they are distinct from live browser checks. The server Auth Admin key is not yet configured, so account invitations are not live-tested.
 - The business permission matrix and policies in `docs/database/schema-mapping.md` remain open. No business grants or APIs were added.
+
+## Dhiti — Customer, Product and Invoice Management
+
+- SALES-03 — Implemented and unit tested. Shared decimal calculator rounds lines to cents, then applies an invoice percentage and demo tax after discount. Proposed policy requires configuration before nonzero rates. 24 tests passed including 11 arithmetic cases.
