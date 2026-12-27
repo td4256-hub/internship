@@ -1,3 +1,4 @@
+import { registerInvoices } from './invoices.js'
 import { Router } from 'express'
 import { z } from 'zod'
 import { requireAuth, requirePermission } from '../auth/middleware.js'
@@ -58,20 +59,18 @@ export function route(method, path, permissions, action) {
           : e.salesStatus
             ? e.message
             : 'Sales data unavailable. Check connection and access.'
-        res
-          .status(status)
-          .json({
-            error: {
-              code:
-                {
-                  400: 'invalid_input',
-                  403: 'forbidden',
-                  404: 'not_found',
-                  409: 'conflict',
-                }[status] ?? 'unavailable',
-              message,
-            },
-          })
+        res.status(status).json({
+          error: {
+            code:
+              {
+                400: 'invalid_input',
+                403: 'forbidden',
+                404: 'not_found',
+                409: 'conflict',
+              }[status] ?? 'unavailable',
+            message,
+          },
+        })
       }
     },
   )
@@ -101,3 +100,5 @@ route('get', '/products/:id', 'products.read', (_, key) =>
   directory.product(key),
 )
 route('get', '/categories', 'products.read', () => directory.categories())
+
+registerInvoices(route, query)

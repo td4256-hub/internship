@@ -63,3 +63,89 @@ it('binds catalogue filters and handles missing references', async () => {
   for (const path of ['customers', 'products'])
     await api('get', path + '/' + id).expect(404)
 })
+
+const body = {
+  customer_id: id,
+  invoice_date: '2026-12-20',
+  demo_tax_percent: '0',
+  items: [{ product_id: id, quantity: 1 }],
+}
+const saved = {
+  ...body,
+  invoice_id: id,
+  invoice_status: 'draft',
+  approval_status: 'not_submitted',
+  revision: 1,
+  discount_percent: '0',
+  subtotal: '1.00',
+  discount_amount: '0.00',
+  tax_amount: '0.00',
+  grand_total: '1.00',
+}
+function fixture(row = saved) {
+  db.query.mockImplementation(async (sql) => {
+    if (sql.startsWith('SELECT i.*')) return { rows: [row] }
+    if (sql.startsWith('SELECT l.*'))
+      return {
+        rows: [{ product_id: id, quantity: '1.000', unit_price: '1.00' }],
+      }
+    if (sql.includes('FROM public.customers'))
+      return { rows: [{ customer_name: 'Example', is_active: true }] }
+    if (sql.includes('FROM public.products'))
+      return {
+        rows: [{ product_id: id, is_active: true, selling_price: '1.00' }],
+      }
+    return { rows: [{ invoice_id: id }] }
+  })
+}
+it.each([
+  { items: [] },
+  { items: [{ product_id: id, quantity: 0 }] },
+  { unit_price: 5 },
+  { discount_percent: '101' },
+  { demo_tax_percent: '999' },
+  { due_date: '2026-12-19' },
+  { items: [{ ...body.items[0], unit_price: 1 }] },
+])('rejects invalid draft %o', async (changes) => {
+  fixture()
+  await api('post', 'invoices')
+    .send({ ...body, ...changes })
+    .expect(400)
+})
+it('rolls back a failed line insert and masks SQL errors', async () => {
+  fixture()
+  const query = db.query.getMockImplementation()
+  db.query.mockImplementation((sql) => {
+    if (sql.includes('INSERT INTO public.invoice_items')) throw Error('private')
+    return query(sql)
+  })
+  const result = await api('post', 'invoices').send(body).expect(503)
+  expect(result.text).not.toContain('private')
+  expect(db.query).toHaveBeenLastCalledWith('ROLLBACK')
+})
+it('saves and edits a draft then submits without touching inventory or payments', async () => {
+  fixture()
+  await api('post', 'invoices').send(body).expect(201)
+  await api('patch', 'invoices/' + id)
+    .send({ ...body, revision: 1 })
+    .expect(200)
+  await api('post', 'invoices/' + id + '/submit')
+    .send({ revision: 1 })
+    .expect(200)
+  const sql = db.query.mock.calls.map(([s]) => s).join(' ')
+  expect(sql).toContain('INSERT INTO public.approval_history')
+  expect(sql).not.toMatch(/stock_movements|payments|UPDATE public.inventory/)
+})
+it('rejects concurrent edits, repeat submissions and editing submitted rows', async () => {
+  fixture()
+  await api('patch', 'invoices/' + id)
+    .send({ ...body, revision: 2 })
+    .expect(409)
+  fixture({ ...saved, invoice_status: 'submitted' })
+  await api('post', 'invoices/' + id + '/submit')
+    .send({ revision: 1 })
+    .expect(409)
+  await api('patch', 'invoices/' + id)
+    .send({ ...body, revision: 1 })
+    .expect(409)
+})
