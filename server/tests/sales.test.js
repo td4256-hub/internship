@@ -86,7 +86,14 @@ function fixture(row = saved) {
     if (sql.startsWith('SELECT i.*')) return { rows: [row] }
     if (sql.startsWith('SELECT l.*'))
       return {
-        rows: [{ product_id: id, quantity: '1.000', unit_price: '1.00' }],
+        rows: [
+          {
+            product_id: id,
+            quantity: '1.000',
+            unit_price: '1.00',
+            line_total: '1.00',
+          },
+        ],
       }
     if (sql.includes('FROM public.customers'))
       return { rows: [{ customer_name: 'Example', is_active: true }] }
@@ -189,4 +196,68 @@ it('does not expose connection errors', async () => {
   db.connect.mockRejectedValueOnce(Error('private'))
   const res = await api('post', 'invoices').send(body).expect(503)
   expect(res.text).not.toContain('private')
+})
+
+it('rejects conflicting generated line amounts before writing history', async () => {
+  fixture()
+  const query = db.query.getMockImplementation()
+  db.query.mockImplementation((sql) =>
+    sql.startsWith('SELECT l.*')
+      ? {
+          rows: [
+            {
+              product_id: id,
+              quantity: '1.000',
+              unit_price: '1.00',
+              line_total: '0.01',
+            },
+          ],
+        }
+      : query(sql),
+  )
+  await api('post', 'invoices/' + id + '/submit')
+    .send({ revision: 1 })
+    .expect(409)
+  expect(db.query).toHaveBeenLastCalledWith('ROLLBACK')
+  expect(
+    db.query.mock.calls.some(([sql]) =>
+      sql.includes('INSERT INTO public.approval_history'),
+    ),
+  ).toBe(false)
+})
+it.each(['customers', 'products', 'categories', 'invoices', 'invoices/policy'])(
+  'requires authentication on %s',
+  async (path) => {
+    await request(app)
+      .get('/api/v1/' + path)
+      .expect(401)
+  },
+)
+it.each(['customers.write', 'invoices.write', 'invoices.submit'])(
+  'denies missing %s before data access',
+  async (permission) => {
+    authDependencies.findUser.mockResolvedValue({
+      ...sales,
+      permissions: sales.permissions.filter((p) => p !== permission),
+    })
+    const path =
+      permission === 'customers.write'
+        ? 'customers'
+        : permission === 'invoices.write'
+          ? 'invoices'
+          : 'invoices/' + id + '/submit'
+    await api('post', path).send({}).expect(403)
+    expect(db.query).not.toHaveBeenCalled()
+  },
+)
+it('uses bound parameters for sorting, approval, status, dates and pagination', async () => {
+  await api(
+    'get',
+    'invoices?search=alpha&approval=pending&status=submitted&from=2026-01-01&to=2026-12-31&offset=20&limit=10&sort=total',
+  ).expect(200)
+  expect(db.query).toHaveBeenCalledWith(
+    expect.stringContaining('ORDER BY i.grand_total DESC'),
+    ['alpha', 'submitted', 'pending', '2026-01-01', '2026-12-31', 11, 20],
+  )
+  await api('get', 'invoices?from=2026-02-01&to=2026-01-01').expect(400)
 })

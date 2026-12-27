@@ -51,7 +51,7 @@ async function detail(db, id, writing = false) {
     [id],
   )
   const { rows } = await db.query(
-    'SELECT l.*,p.sku,p.product_name,p.is_stock_item,p.unit FROM public.invoice_items l JOIN public.products p USING(product_id) WHERE l.invoice_id=$1 ORDER BY l.invoice_item_id',
+    'SELECT l.*,p.sku,p.product_name,p.is_stock_item,p.unit FROM public.invoice_items l LEFT JOIN public.products p USING(product_id) WHERE l.invoice_id=$1 ORDER BY l.invoice_item_id',
     [id],
   )
   return { ...row, items: rows }
@@ -94,6 +94,31 @@ async function price(db, body, previous = []) {
   }
   return { items, totals }
 }
+// PostgreSQL computes line_total and grand_total independently of the JS engine.
+// Compare by product because UUID ordering can differ from the editor order.
+function reconcile(row, items, totals) {
+  const actual = new Map(row.items.map((line) => [line.product_id, line]))
+  const linesMatch =
+    actual.size === items.length &&
+    row.items.length === items.length &&
+    items.every((item, index) => {
+      const line = actual.get(item.product_id)
+      return (
+        line &&
+        line.unit_price === item.unit_price &&
+        line.line_total === totals.lines[index] &&
+        Number(line.quantity) === Number(item.quantity)
+      )
+    })
+  const amountsMatch = [
+    'subtotal',
+    'discount_amount',
+    'tax_amount',
+    'grand_total',
+  ].every((key) => row[key] === totals[key])
+  if (!linesMatch || !amountsMatch)
+    fail('Review saved items and totals before submission', 409)
+}
 async function save(r, id) {
   const body = (id ? draft.extend({ revision: version }) : draft)
     .refine(datesValid, 'Due date precedes invoice date')
@@ -132,11 +157,7 @@ async function save(r, id) {
       [row.invoice_id, JSON.stringify(items)],
     )
     const saved = await detail(db, row.invoice_id)
-    if (
-      saved.items.length !== items.length ||
-      saved.grand_total !== totals.grand_total
-    )
-      fail('Could not verify saved amounts', 409)
+    reconcile(saved, items, totals)
     return saved
   })
 }
@@ -147,12 +168,7 @@ async function submit(r, id) {
     eligible(row, revision)
     if (!row.items.length) fail('Add at least one product')
     const { totals } = await price(db, row, row.items)
-    if (
-      ['subtotal', 'discount_amount', 'tax_amount', 'grand_total'].some(
-        (key) => row[key] !== totals[key],
-      )
-    )
-      fail('Review saved pricing before submission', 409)
+    reconcile(row, row.items, totals)
     await one(
       db,
       "UPDATE public.invoices SET invoice_status='submitted',approval_status='pending',submitted_by=$2,submitted_at=now(),revision=revision+1 WHERE invoice_id=$1 RETURNING invoice_id",
