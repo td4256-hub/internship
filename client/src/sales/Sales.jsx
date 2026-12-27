@@ -36,8 +36,43 @@ function useData(api, path, scope = null) {
 function Wait({ error }) {
   return error ? <p role="alert">{error}</p> : <p role="status">Loading…</p>
 }
+function money(value) {
+  if (value == null || value === '—') return '—'
+  const [rupees, paise = '00'] = String(value).split('.')
+  return (
+    '₹' + BigInt(rupees).toLocaleString('en-IN') + '.' + paise.padEnd(2, '0')
+  )
+}
+function NavIcon({ name }) {
+  const paths = {
+    customers:
+      'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M17 4a4 4 0 0 1 0 7 M18 15a4 4 0 0 1 4 4v2',
+    products:
+      'M12 2 2 7v10l10 5 10-5V7L12 2 M2 7l10 5 10-5 M12 12v10 M7 5l10 5',
+    invoices: 'M5 3h14v18l-3-2-4 2-4-2-3 2z M9 8h6 M9 12h6',
+  }
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      width="17"
+      height="17"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+    >
+      <path d={paths[name]} />
+    </svg>
+  )
+}
 function Badge({ children }) {
-  return <span className="badge">{children}</span>
+  return (
+    <span className="badge" data-state={String(children).toLowerCase()}>
+      {children}
+    </span>
+  )
 }
 function Contact({ row }) {
   return (
@@ -175,7 +210,7 @@ function Directory({ api, type, choose, picking = false, selected = [] }) {
                       r.customer_name,
                       r.date_text,
                       r.due_text,
-                      r.grand_total,
+                      money(r.grand_total),
                       label(r.invoice_status),
                       label(r.approval_status),
                     ]
@@ -187,7 +222,7 @@ function Directory({ api, type, choose, picking = false, selected = [] }) {
                             r.category_name,
                             r.is_stock_item ? 'Goods' : 'Service',
                             r.unit,
-                            r.selling_price,
+                            money(r.selling_price),
                           ]
                         : [r.customer_name, r.email, r.phone]),
                       r.is_active ? 'Active' : 'Inactive',
@@ -197,7 +232,11 @@ function Directory({ api, type, choose, picking = false, selected = [] }) {
                   <tr key={id}>
                     {cells.map((v, i) => (
                       <td key={headers[i]}>
-                        {i === cells.length - 1 ? <Badge>{v}</Badge> : v || '—'}
+                        {i === cells.length - 1 || (invoice && i === 5) ? (
+                          <Badge>{v}</Badge>
+                        ) : (
+                          v || '—'
+                        )}
                       </td>
                     ))}
                     <td>
@@ -322,7 +361,7 @@ function Customer({ row = {}, save, busy, dirty }) {
 }
 function Summary({ totals }) {
   return (
-    <aside className="card self-start">
+    <aside aria-live="polite" className="card self-start summary">
       <h2>Invoice summary</h2>
       {Object.entries({
         subtotal: 'Subtotal',
@@ -336,7 +375,7 @@ function Summary({ totals }) {
           className="flex justify-between gap-4 py-3 border-b border-stone-200 last:border-none last:text-lg last:font-bold"
         >
           <span>{text}</span>
-          <span>{totals?.[key] ?? '—'}</span>
+          <span>{money(totals?.[key])}</span>
         </div>
       ))}
     </aside>
@@ -354,6 +393,8 @@ function Editor({ api, row, save, dirty, busy }) {
   if (!policy) return <Wait error={error} />
   let totals, problem
   try {
+    if (Number(discount) > Number(policy.maxDiscount))
+      throw Error('Discount exceeds the ' + policy.maxDiscount + '% limit.')
     totals = calculate(items, discount, policy.demoTax)
   } catch (e) {
     problem = e.message
@@ -382,10 +423,13 @@ function Editor({ api, row, save, dirty, busy }) {
     <form onSubmit={submit} onChange={dirty}>
       <fieldset
         disabled={busy}
-        className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]"
+        className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_280px]"
       >
-        <section className="card grid gap-5 min-w-0">
-          <h2>Invoice details</h2>
+        <section className="card grid gap-4 min-w-0">
+          <div className="flex justify-between items-center">
+            <h2>Invoice details</h2>
+            <Badge>Draft</Badge>
+          </div>
           <button type="button" onClick={() => show('customers')}>
             {customer ? 'Change customer' : 'Select customer'}
           </button>
@@ -414,14 +458,14 @@ function Editor({ api, row, save, dirty, busy }) {
           {!items.length && <p>Add a product or service to start.</p>}
           {items.map((item, i) => (
             <div
-              className="flex flex-wrap gap-4 items-center border-b border-stone-200 pb-4"
+              className="flex flex-wrap gap-4 items-center border-b border-stone-200 pb-3"
               key={item.product_id}
             >
               <div className="grow">
                 <strong>{item.product_name}</strong>
                 <p>
                   {item.sku} · {item.is_stock_item ? 'Goods' : 'Service'} ·{' '}
-                  {item.unit_price} {item.unit}
+                  {money(item.unit_price)} {item.unit && ' / ' + item.unit}
                 </p>
               </div>
               <label>
@@ -443,7 +487,7 @@ function Editor({ api, row, save, dirty, busy }) {
                   }
                 />
               </label>
-              <strong>{totals?.lines[i]}</strong>
+              <strong>{money(totals?.lines[i])}</strong>
               <button
                 type="button"
                 onClick={() => update(items.filter((_, j) => i !== j))}
@@ -468,7 +512,10 @@ function Editor({ api, row, save, dirty, busy }) {
                 onChange={(e) => set(e.target.value)}
               />
             </label>
-            <p>Demo tax after discount · {policy.demoTax}%</p>
+            <p>
+              Discount limit {policy.maxDiscount}% · Demo tax {policy.demoTax}%
+              after discount
+            </p>
           </div>
           {problem && <p role="alert">{problem}</p>}
           <button
@@ -522,7 +569,7 @@ function Preview({ row, type, can, edit, busy, submit }) {
           {row.is_stock_item ? 'Physical product' : 'Service'}
         </p>
         <p>
-          Selling price {row.selling_price} {row.unit}
+          Selling price {money(row.selling_price)} {row.unit}
         </p>
         <p>{row.is_active ? 'Active' : 'Inactive'}</p>
       </section>
@@ -564,8 +611,8 @@ function Preview({ row, type, can, edit, busy, submit }) {
                     {i.product_name} · {i.sku}
                   </td>
                   <td>{i.quantity}</td>
-                  <td>{i.unit_price}</td>
-                  <td>{i.line_total}</td>
+                  <td>{money(i.unit_price)}</td>
+                  <td>{money(i.line_total)}</td>
                 </tr>
               ))}
             </tbody>
@@ -720,10 +767,11 @@ export default function Sales({ token, signOut }) {
             aria-pressed={t === type}
             onClick={() => go({ type: t })}
           >
+            <NavIcon name={t} />
             {names[t]}
           </button>
         ))}
-        <p className="mt-auto pt-4">{user.fullName}</p>
+        <p className="mt-auto pt-4 font-semibold">{user.fullName}</p>
         <button
           onClick={() => {
             if (leave()) {
@@ -735,8 +783,10 @@ export default function Sales({ token, signOut }) {
           Sign out
         </button>
       </nav>
-      <main className="min-w-0 px-4 py-7 lg:p-10">
-        <p className="mb-6">Workspace / Sales &amp; billing</p>
+      <main className="min-w-0 px-4 py-7 lg:px-9 lg:py-6">
+        <p className="trail">
+          Workspace <span>/</span> Sales &amp; billing
+        </p>
         {!tabs.includes(type) ? (
           <p>No sales permissions assigned.</p>
         ) : (

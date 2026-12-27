@@ -130,3 +130,103 @@
 .sales dialog::backdrop {
   background: #22170e80;
 }
+
+.sales .trail {
+  display: flex;
+  gap: 12px;
+  color: #66594c;
+  font-size: 13px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e3d9cc;
+  margin-bottom: 20px;
+}
+.sales .trail span {
+  color: #998575;
+}
+.sales nav button[aria-pressed] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  border-color: transparent;
+  background: transparent;
+  color: #594e45;
+}
+.sales nav button[aria-pressed='true'],
+.sales nav button[aria-pressed]:hover {
+  background: #ffe1d3;
+  color: #aa2e04;
+}
+.sales nav h2 {
+  letter-spacing: -0.06em;
+}
+.sales .badge[data-state='active'],
+.sales .badge[data-state='approved'],
+.sales .badge[data-state='issued'] {
+  background: #dcf1e4;
+  color: #1c593d;
+}
+.sales .badge[data-state='inactive'],
+.sales .badge[data-state='rejected'],
+.sales .badge[data-state='cancelled'] {
+  background: #fbe3df;
+  color: #91271e;
+}
+.sales .badge[data-state='draft'],
+.sales .badge[data-state='not submitted'] {
+  background: #f1ebe3;
+  color: #51483e;
+}
+.sales .summary h2 {
+  margin-bottom: 10px;
+}
+.sales .summary div:last-child {
+  color: #a8300e;
+}
+.sales td button {
+  border: 0;
+  background: transparent;
+  color: #ad320c;
+  padding: 6px 11px;
+}
+.sales td button:hover {
+  background: #ffe1d3;
+}
+.sales input[type='checkbox'] {
+  accent-color: #bc350d;
+}
+.sales tbody tr:hover {
+  background: #fcf7ef;
+}
+@media (min-width: 1024px) {
+  .sales .summary {
+    position: sticky;
+    top: 24px;
+  }
+}
+@media (max-width: 767px) {
+  .sales nav button[aria-pressed] {
+    padding: 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .sales nav {
+    gap: 4px;
+  }
+  .sales nav p {
+    flex: 1;
+  }
+  .sales .card {
+    padding: 16px;
+  }
+  .sales .trail {
+    margin-bottom: 14px;
+  }
+  .sales nav svg {
+    width: 14px;
+  }
+}
+@media (max-width: 767px) {
+  .sales nav p { flex: 1 0 65%; padding-top: 10px; }
+  .sales nav button[aria-pressed] { flex: 1; justify-content: center; }
+}
