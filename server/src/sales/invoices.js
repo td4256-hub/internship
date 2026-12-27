@@ -1,6 +1,7 @@
+import { customer as customerSchema } from './customer.js'
 import { env as environment } from 'node:process'
 import { z } from 'zod'
-import { connection, fail, one, page, transaction } from './store.js'
+import { fail, one, page, transaction } from './store.js'
 import { calculate, rate } from './money.js'
 
 const select =
@@ -58,11 +59,11 @@ async function detail(db, id, writing = false) {
 async function price(db, body, previous = []) {
   const customer = await one(
     db,
-    'SELECT customer_name,email,phone,is_active FROM public.customers WHERE customer_id=$1 FOR SHARE',
+    'SELECT customer_name,email,phone,billing_address,is_active FROM public.customers WHERE customer_id=$1 FOR SHARE',
     [body.customer_id],
   )
-  if (!customer.is_active || !customer.customer_name.trim())
-    fail('Select an active customer')
+  if (!customer.is_active || !customerSchema.safeParse(customer).success)
+    fail('Check the customer details and active status')
   const keys = body.items.map((i) => i.product_id)
   if (new Set(keys).size !== keys.length)
     fail('Combine repeated products into one quantity')

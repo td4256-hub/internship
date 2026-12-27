@@ -21,9 +21,8 @@ const sales = {
   ],
 }
 function api(method, url) {
-  return request(app)
-    [method]('/api/v1/' + url)
-    .set('Authorization', 'Bearer mock')
+  const agent = request(app)
+  return agent[method]('/api/v1/' + url).set('Authorization', 'Bearer mock')
 }
 beforeEach(() => {
   vi.restoreAllMocks()
@@ -148,4 +147,46 @@ it('rejects concurrent edits, repeat submissions and editing submitted rows', as
   await api('patch', 'invoices/' + id)
     .send({ ...body, revision: 1 })
     .expect(409)
+})
+it.each(['customers', 'products'])(
+  'rechecks active %s before submission',
+  async (table) => {
+    fixture()
+    const query = db.query.getMockImplementation()
+    db.query.mockImplementation((sql) =>
+      sql.includes('FROM public.' + table)
+        ? {
+            rows: [
+              { customer_name: 'Example', product_id: id, is_active: false },
+            ],
+          }
+        : query(sql),
+    )
+    await api('post', 'invoices/' + id + '/submit')
+      .send({ revision: 1 })
+      .expect(400)
+    expect(db.query).toHaveBeenLastCalledWith('ROLLBACK')
+  },
+)
+it('requires separate permission for submission', async () => {
+  authDependencies.findUser.mockResolvedValue({
+    ...sales,
+    permissions: sales.permissions.filter((p) => p !== 'invoices.submit'),
+  })
+  await api('post', 'invoices/' + id + '/submit')
+    .send({ revision: 1 })
+    .expect(403)
+  expect(db.query).not.toHaveBeenCalled()
+})
+it('rejects changed server totals at submission', async () => {
+  fixture({ ...saved, grand_total: '99.00' })
+  await api('post', 'invoices/' + id + '/submit')
+    .send({ revision: 1 })
+    .expect(409)
+  expect(db.query).toHaveBeenLastCalledWith('ROLLBACK')
+})
+it('does not expose connection errors', async () => {
+  db.connect.mockRejectedValueOnce(Error('private'))
+  const res = await api('post', 'invoices').send(body).expect(503)
+  expect(res.text).not.toContain('private')
 })

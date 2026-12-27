@@ -1,3 +1,4 @@
+import { customer } from './customer.js'
 import { registerInvoices } from './invoices.js'
 import { Router } from 'express'
 import { z } from 'zod'
@@ -9,33 +10,6 @@ export const query = z.strictObject({
   search: z.string().trim().max(150).default(''),
   limit: z.coerce.number().int().min(1).max(100).default(15),
   offset: z.coerce.number().int().min(0).max(10000000).default(0),
-})
-const optional = (s) =>
-  z
-    .union([s, z.literal(''), z.null()])
-    .transform((v) => v || null)
-    .optional()
-export const customer = z.strictObject({
-  customer_name: z
-    .string()
-    .trim()
-    .min(1)
-    .max(150)
-    .transform((v) => v.replace(/\s+/g, ' ')),
-  email: optional(z.string().trim().max(150).pipe(z.email())),
-  phone: optional(
-    z
-      .string()
-      .trim()
-      .max(30)
-      .regex(/^\+?[\d ()-]+$/)
-      .refine(
-        (v) => /^\d{7,15}$/.test(v.replace(/\D/g, '')),
-        'Enter 7 to 15 digits',
-      ),
-  ),
-  billing_address: optional(z.string().trim().max(2000)),
-  is_active: z.boolean().optional(),
 })
 export function route(method, path, permissions, action) {
   salesRoutes[method](
