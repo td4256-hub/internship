@@ -1,4 +1,5 @@
 import Sales from './sales/Sales'
+import Finance from './finance/Finance'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
@@ -21,7 +22,7 @@ function SignIn() {
 function Protected({ session }: { session: Session }) {
   const [name, setName] = useState('Loading…')
   useEffect(() => { let active = true; getMe(session.access_token).then(user => { if (active) setName(user.fullName) }).catch(async () => { if (active) { setName('Access denied'); await supabase?.auth.signOut() } }); return () => { active = false } }, [session.access_token])
-  return <main className="mx-auto max-w-2xl p-8"><h1 className="text-2xl">VHIR ERP</h1><p>{name}</p><Link className="block underline" to="/sales">Sales and billing</Link><button onClick={() => void supabase?.auth.signOut()}>Sign out</button></main>
+  return <main className="mx-auto max-w-2xl p-8"><h1 className="text-2xl">VHIR ERP</h1><p>{name}</p><Link className="block underline" to="/sales">Sales and billing</Link><Link className="block underline" to="/finance">Finance dashboard</Link><button onClick={() => void supabase?.auth.signOut()}>Sign out</button></main>
 }
 
 export default function App() {
@@ -34,5 +35,5 @@ export default function App() {
     return () => subscription?.data.subscription.unsubscribe()
   }, [])
   if (loading) return <p>Restoring session…</p>
-  return <Routes><Route path="/sales" element={session ? <Sales key={session.user.id} token={session.access_token} signOut={() => void supabase?.auth.signOut()} /> : <Navigate to="/sign-in" replace />} /><Route path="/sign-in" element={session ? <Navigate to="/" replace /> : <SignIn />} /><Route path="/" element={session ? <Protected session={session} /> : <Navigate to="/sign-in" replace />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes>
+  return <Routes><Route path="/sales" element={session ? <Sales key={session.user.id} token={session.access_token} signOut={() => void supabase?.auth.signOut()} /> : <Navigate to="/sign-in" replace />} /><Route path="/finance" element={session ? <Finance key={session.user.id} token={session.access_token} signOut={() => void supabase?.auth.signOut()} /> : <Navigate to="/sign-in" replace />} /><Route path="/sign-in" element={session ? <Navigate to="/" replace /> : <SignIn />} /><Route path="/" element={session ? <Protected session={session} /> : <Navigate to="/sign-in" replace />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes>
 }
