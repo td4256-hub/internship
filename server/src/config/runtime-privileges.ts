@@ -9,6 +9,13 @@ export const runtimeGrants: Record<string, { select?: boolean; insert?: string[]
     update: ['customer_id','invoice_date','due_date','discount_percent','demo_tax_percent','subtotal','discount_amount','tax_amount','revision','invoice_status','approval_status','submitted_by','submitted_at'] },
   invoice_items: { select: true, insert: ['invoice_id','product_id','quantity','unit_price'], delete: true },
   approval_history: { select: true, insert: ['invoice_id','submission_number','event_type','submitted_by','submitted_at'] },
+   payments: {
+  select: true,
+},
+invoice_outstanding: {
+  select: true,
+},
+ 
 }
 export interface RuntimePrivilege { table: string; column: string; operation: string; allowed: boolean; owned: boolean; rls: boolean }
 export function hasExcessRuntimePrivileges(rows: RuntimePrivilege[]) {
