@@ -289,3 +289,34 @@ it('uses the authenticated actor only inside a transaction and releases connecti
   expect(db.query).toHaveBeenLastCalledWith('COMMIT')
   expect(db.release).toHaveBeenCalled()
 })
+it('allows a rejected invoice to be viewed, edited and resubmitted', async () => {
+  const rejected = {
+    ...saved,
+    invoice_status: 'draft',
+    approval_status: 'not_submitted',
+    revision: 2,
+    rejection_reason: 'Incorrect invoice details',
+  }
+
+  fixture(rejected)
+
+  const view = await api('get', 'invoices/' + id).expect(200)
+  expect(JSON.stringify(view.body)).toContain('Incorrect invoice details')
+
+  await api('patch', 'invoices/' + id)
+    .send({ ...body, revision: 2 })
+    .expect(200)
+
+  fixture({ ...rejected, revision: 3 })
+
+  await api('post', 'invoices/' + id + '/submit')
+    .send({ revision: 3 })
+    .expect(200)
+
+  const sql = db.query.mock.calls.map(([query]) => query).join(' ')
+
+  expect(sql).toContain('SELECT rejection_reason FROM public.approval_history')
+  expect(sql).toContain('INSERT INTO public.approval_history')
+  expect(sql).toContain("'submitted'")
+  expect(sql).not.toMatch(/UPDATE public\.approval_history|DELETE FROM public\.approval_history/)
+})
