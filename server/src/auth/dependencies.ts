@@ -5,11 +5,29 @@ import type { AuthenticatedUser } from './types.js'
 
 export const authDependencies = {
   async verify(token: string) {
-    if (!supabase) throw new Error('Supabase Auth is not configured')
-    const { data, error } = await supabase.auth.getUser(token)
-    if (error || !data.user) return null
-    return { id: data.user.id, email: data.user.email ?? null }
-  },
+  if (!supabase) {
+    console.error('Backend Supabase client is missing')
+    throw new Error('Supabase Auth is not configured')
+  }
+
+  const { data, error } = await supabase.auth.getUser(token)
+
+console.log('AUTH ERROR DETAILS:', JSON.stringify(error, null, 2))
+
+  if (error) {
+    console.error('AUTH VERIFY FAILED:', error.message, error.status)
+    return null
+  }
+
+  console.log('AUTH VERIFY SUCCESS:', data.user?.id)
+
+  if (!data.user) return null
+
+  return {
+    id: data.user.id,
+    email: data.user.email ?? null
+  }
+},
   async findUser(id: string, email: string | null): Promise<AuthenticatedUser | null> {
     if (!runtimePool) throw new Error('Runtime database is not configured')
     const result = await runtimePool.query(`SELECT u.user_id, u.full_name, u.is_active, r.role_name,
