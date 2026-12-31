@@ -1,5 +1,4 @@
 import Sales from './sales/Sales'
-// @ts-expect-error Finance is a JavaScript module without a declaration file
 import Finance from './finance/Finance.jsx'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, Route, Routes } from 'react-router-dom'
@@ -61,23 +60,27 @@ function SignIn() {
 
 function Protected({ session }: { session: Session }) {
   const [name, setName] = useState('Loading profile…')
+  const [permissions, setPermissions] = useState<string[]>([])
   const [profileError, setProfileError] = useState('')
 
   useEffect(() => {
     let active = true
 
     setName('Loading profile…')
+    setPermissions([])
     setProfileError('')
 
     getMe(session.access_token)
       .then(user => {
         if (active) {
           setName(user.fullName)
+          setPermissions(user.permissions)
         }
       })
       .catch(error => {
         if (active) {
           setName('Profile unavailable')
+          setPermissions([])
 
           setProfileError(
             error instanceof Error
@@ -104,13 +107,12 @@ function Protected({ session }: { session: Session }) {
         </p>
       )}
 
-      <Link className="block underline" to="/sales">
-        Sales and billing
-      </Link>
-
-      <Link className="block underline" to="/finance">
-        Finance
-      </Link>
+      {!profileError && permissions.includes('customers.read') && permissions.includes('products.read') && permissions.includes('invoices.read') && <Link className="block underline" to="/sales">
+          Sales and billing
+        </Link>}
+      {!profileError && permissions.includes('finance.read') && <Link className="block underline" to="/finance">
+          Finance
+        </Link>}
 
       <button
         onClick={() => void supabase?.auth.signOut()}

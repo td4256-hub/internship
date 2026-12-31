@@ -1,5 +1,17 @@
 # Development status
 
+## Module 1 JavaScript conversion — 2026-12-31
+
+The project lead authorized conversion of Module 1-owned application source to JavaScript/JSX. Authored `Sales.tsx` became readable `Sales.jsx` with the same production bundle hash; server Sales was already JavaScript. The prior verified worktree was archived privately before conversion. Build, typecheck, lint, 63/63 unit/API tests, 21/21 foundation SQL tests, 13/13 Sales isolated tests, 19/19 Newman assertions, local validation of 16 migrations, fresh 16-migration PostgreSQL 17 application, zero replay, rollback and an expanded desktop/mobile Chromium workflow all pass. The browser flow includes customer creation/edit, owner visibility, and simulated rejection followed by Sales resubmission; Auth is synthetic and the API/database are isolated. Three new synthetic screenshots were captured. Current hosted migration status remains unverified because the read-only connection times out; no hosted writes or migrations were performed. See [JavaScript conversion](docs/integration/module-1-javascript-conversion.md). The earlier Module 1 section below is the pre-conversion baseline.
+
+## Module 1 review readiness — 2026-12-31
+
+On `fix/module-1-review-readiness`, the built client/server pass build, typecheck and lint; 63/63 unit/API tests and local validation of 16 migrations pass. A disposable PostgreSQL 17 container applied all 16 migrations and replayed zero; 21/21 foundation tests and 13/13 Sales isolated tests passed, including 19 Newman assertions and a Chromium walkthrough using synthetic Auth and the isolated API/database. A real-SQL fixture verified Sales-side rejected-draft editing/resubmission and preserved approval history. Rollback left zero customer, invoice, item, approval, payment and stock-movement rows. Two synthetic screenshots were captured. The mobile navigation defect seen in the first screenshot was corrected and the browser suite rerun. Shared runtime privilege/schema checks were corrected for migrations 015/016 and the invoker-rights outstanding view without widening grants. **Module 1 is independently verified in isolation and reproducibly demonstrable with synthetic Auth.** Hosted migration/Auth state remains unverified: read-only pooler checks timed out or failed password authentication on retry. See [Module 1 final review](docs/integration/module-1-final-review.md) and [demo guide](docs/integration/module-1-demo-guide.md). Prior hosted and browser results below remain historical.
+
+## Post-merge audit — 2026-12-31
+
+The independent current-main audit is recorded in [docs/integration/post-merge-requirements-audit-2026-12-31.md](docs/integration/post-merge-requirements-audit-2026-12-31.md). Current source has auth, sales and finance API routes, but no mounted owner approval, purchase, goods receipt, physical inventory/dispatch, supplier finance or audit routes. Full workflows A–F are therefore not verified. Local migration validation passed for 16 files. Current build/typecheck fail on an unused client `@ts-expect-error`; lint fails on two finance errors. Supertest and isolated DB tests were blocked by local socket `EPERM`; hosted status/schema checks were blocked by pooler DNS `EAI_AGAIN`. Historical completion statements below describe prior point-in-time results and do not establish current hosted or end-to-end readiness. Corrective development is required before final integration or a complete demonstration.
+
 ## Foundation milestones
 
 | Item | Status | Evidence |

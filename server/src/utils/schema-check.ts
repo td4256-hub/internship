@@ -25,12 +25,16 @@ export async function checkSchema(pool: Pool) {
   const policies = await pool.query<{ tablename: string; policyname: string; roles: string[] }>(`
     SELECT tablename, policyname, roles::text[] AS roles FROM pg_policies WHERE schemaname = 'public' ORDER BY policyname`)
   const salesApplied = history.applied.some(item => item.name === '014_sales_runtime.sql')
+  const financeApplied = history.applied.some(item => item.name === '015_finance_runtime.sql')
+  const paymentHardeningApplied = history.applied.some(item => item.name === '016_finance_payment_hardening.sql')
   const draftsApplied = history.applied.some(item => item.name === '013_sales_drafts.sql')
   const expectedPolicies = ['draft_inventory_delete','draft_inventory_insert','draft_inventory_read','draft_inventory_update','inventory_balances_read',
     'runtime_users_select','runtime_users_insert','runtime_users_update','runtime_roles_select','runtime_permissions_select','runtime_role_permissions_select']
   if (salesApplied) expectedPolicies.push('sales_customers_select','sales_customers_insert','sales_customers_update','sales_categories_select','sales_products_select','sales_invoices_select','sales_invoices_insert','sales_invoices_update','sales_items_select','sales_items_insert','sales_items_delete','sales_history_select','sales_history_insert')
+  if (financeApplied) expectedPolicies.push('finance_payments_select','finance_payments_insert')
+  if (financeApplied && !paymentHardeningApplied) expectedPolicies.push('finance_invoice_payment_status_update')
   if (JSON.stringify(policies.rows.map((row) => row.policyname).sort()) !== JSON.stringify(expectedPolicies.sort())) throw new Error('Unexpected RLS policies')
-  if (policies.rows.some((row) => row.roles.some((role) => role !== ((row.policyname.startsWith('runtime_') || row.policyname.startsWith('sales_')) ? 'vhir_runtime' : 'authenticated')))) throw new Error('Unexpected policy role')
+  if (policies.rows.some((row) => row.roles.some((role) => role !== ((row.policyname.startsWith('runtime_') || row.policyname.startsWith('sales_') || row.policyname.startsWith('finance_')) ? 'vhir_runtime' : 'authenticated')))) throw new Error('Unexpected policy role')
   for (const table of tables) {
     for (const role of ['anon','service_role']) {
       const rights = await pool.query<{ allowed: boolean }>('SELECT has_table_privilege($1, $2, $3) AS allowed', [role, `public.${table}`, 'SELECT,INSERT,UPDATE,DELETE'])
@@ -41,7 +45,7 @@ export async function checkSchema(pool: Pool) {
       ['vhir_runtime', `public.${table}`, 'SELECT', 'INSERT', 'UPDATE', 'DELETE'])
     const rights = runtimeRights.rows[0]
     const authTable = ['users','roles','permissions','role_permissions'].includes(table)
-    const expected = salesApplied ? runtimeGrants[table] : (authTable ? runtimeGrants[table] : undefined)
+    const expected = authTable || (salesApplied && !['payments','invoice_outstanding'].includes(table)) || (financeApplied && ['payments','invoice_outstanding'].includes(table)) ? runtimeGrants[table] : undefined
     if (rights.select !== Boolean(expected?.select) || rights.insert !== Boolean(expected?.insert?.length) || rights.update !== Boolean(expected?.update?.length) || rights.delete !== Boolean(expected?.delete)) throw new Error(`Unexpected runtime grants: ${table}`)
     if (table !== 'draft_inventory' && table !== 'inventory_balances') {
       const rights = await pool.query<{ allowed: boolean }>('SELECT has_table_privilege($1, $2, $3) AS allowed', ['authenticated', `public.${table}`, 'SELECT,INSERT,UPDATE,DELETE'])

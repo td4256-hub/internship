@@ -1,5 +1,5 @@
 
-import { connection, one, transaction, withSalesActor, fail } from '../sales/store.js'
+import { connection, one, transaction, withSalesActor } from '../sales/store.js'
 import { z } from 'zod'
 
 const id = z.uuid().transform(v => v.toLowerCase())

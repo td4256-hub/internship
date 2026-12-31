@@ -9,3 +9,10 @@ it('rejects inherited ownership and disabled RLS', () => {
   expect(excess([{...row('customers','customer_name','SELECT'),owned:true}])).toBe(true)
   expect(excess([{...row('customers','customer_name','SELECT'),rls:false}])).toBe(true)
 })
+it('allows only the reviewed invoker-rights finance view', () => {
+  const view = { ...row('invoice_outstanding', 'invoice_id', 'SELECT'), kind: 'v', rls: false, security_invoker: true }
+  expect(excess([view])).toBe(false)
+  expect(excess([{ ...view, security_invoker: false }])).toBe(true)
+  expect(excess([{ ...view, table: 'supplier_outstanding' }])).toBe(true)
+  expect(excess([{ ...view, operation: 'UPDATE' }])).toBe(true)
+})

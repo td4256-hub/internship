@@ -5,6 +5,9 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+import express from 'express'
 import { checkSchema } from '../src/utils/schema-check.js'
 import { app } from '../src/app.js'
 import { authDependencies } from '../src/auth/dependencies.js'
@@ -58,7 +61,7 @@ afterAll(async () => {
   expect(rows.rows[0].n).toBe(0)
   await pool.end()
 })
-it('verifies the full 14-migration schema, RLS, constraints and column grants',async()=>{ await checkSchema(pool) })
+it('verifies the full local migration schema, RLS, constraints and column grants',async()=>{ await checkSchema(pool) })
 it('matches the exact restricted grant inventory and denies actor-free reads',async()=>{
   const grants = await state.client!.query(runtimePrivilegeQuery)
   expect(hasExcessRuntimePrivileges(grants.rows)).toBe(false)
@@ -126,6 +129,24 @@ it('denies direct approvals, issue numbers, payment writes, product writes and i
   await denied('UPDATE public.inventory_balances SET quantity_on_hand=100')
   await denied("INSERT INTO public.approval_history(invoice_id,submission_number,event_type,submitted_by,submitted_at,decision_by,decided_at) VALUES ($1,1,'approved',$2,now(),$2,now())",[invoice,salesId])
 })
+it('edits and resubmits the same invoice after a simulated owner rejection', async () => {
+  // Simulate Module 2's decision boundary under the isolated superuser only.
+  await state.client!.query('RESET ROLE')
+  await state.client!.query("INSERT INTO public.approval_history(invoice_id,submission_number,event_type,submitted_by,submitted_at,decision_by,decided_at,rejection_reason) SELECT h.invoice_id,h.submission_number,'rejected',h.submitted_by,h.submitted_at,$2,now(),'Correct quantities' FROM public.approval_history h WHERE h.invoice_id=$1 AND h.event_type='submitted' ORDER BY h.submission_number DESC LIMIT 1",[invoice,ownerId])
+  await state.client!.query("UPDATE public.invoices SET invoice_status='draft',approval_status='not_submitted',revision=revision+1 WHERE invoice_id=$1",[invoice])
+  await state.client!.query('SET LOCAL ROLE sales_isolated')
+  const returned=await api('get','invoices/'+invoice).expect(200)
+  expect(returned.body.data.rejection_reason).toBe('Correct quantities')
+  const edited=await api('patch','invoices/'+invoice).send({...body(),revision:returned.body.data.revision}).expect(200)
+  const resubmitted=await api('post','invoices/'+invoice+'/submit').send({revision:edited.body.data.revision}).expect(200)
+  expect(resubmitted.body.data.invoice_id).toBe(invoice)
+  expect(resubmitted.body.data.rejection_reason).toBe('Correct quantities')
+  await state.client!.query('RESET ROLE')
+  const events=await state.client!.query('SELECT submission_number,event_type FROM public.approval_history WHERE invoice_id=$1 ORDER BY submission_number,event_type',[invoice])
+  expect(events.rows).toEqual([{submission_number:1,event_type:'rejected'},{submission_number:1,event_type:'submitted'},{submission_number:2,event_type:'submitted'}])
+  expect((await state.client!.query('SELECT count(*)::int AS n FROM public.invoices WHERE invoice_id=$1',[invoice])).rows[0].n).toBe(1)
+  await state.client!.query('SET LOCAL ROLE sales_isolated')
+})
 it('retains downstream statuses and creates no inventory or payment side effects',async()=>{
   await state.client!.query('RESET ROLE')
   for (const table of ['payments','stock_movements','inventory_balances','draft_inventory']) {
@@ -153,6 +174,123 @@ it.runIf(Boolean(process.env.NEWMAN_BIN))('passes the 19 product-only Postman ch
     expect(result.stdout).toMatch(/assertions/) // Newman exits nonzero for any failed assertion.
     console.log(result.stdout.slice(result.stdout.lastIndexOf('┌')))
   } finally {await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
+},60000)
+
+it.runIf(Boolean(process.env.PLAYWRIGHT_MODULE && process.env.BROWSER_BIN))('runs the built Sales UI against isolated PostgreSQL with synthetic Auth', async () => {
+  const { chromium } = await import(process.env.PLAYWRIGHT_MODULE!)
+  const dist = resolve('../client/dist')
+  const web = express()
+  web.use(app)
+  web.use(express.static(dist))
+  web.use((_req,res) => res.sendFile(resolve(dist,'index.html')))
+  const server = web.listen(0,'127.0.0.1')
+  if (!server.listening) await new Promise<void>(done => server.once('listening',done))
+  const address=server.address()
+  if (!address || typeof address === 'string') throw Error('No browser listener')
+  const browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_BIN,args:['--no-sandbox']})
+  try {
+    const context=await browser.newContext({viewport:{width:1360,height:800}})
+    const page=await context.newPage()
+    page.on('dialog',dialog => dialog.accept())
+    await page.route('**/auth/v1/**',route => {
+      const path=new URL(route.request().url()).pathname
+      const user={id:salesId,aud:'authenticated',role:'authenticated',email:'sales@example.test',app_metadata:{provider:'email',providers:['email']},user_metadata:{},created_at:new Date().toISOString()}
+      if(path.endsWith('/token')) return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},json:{access_token:salesId,refresh_token:randomUUID(),token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user}})
+      return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},json:{}})
+    })
+    const base='http://127.0.0.1:'+address.port
+    await page.goto(base+'/sign-in')
+    await page.getByRole('textbox',{name:'Email'}).fill('sales@example.test')
+    await page.getByLabel('Password').fill('synthetic-password')
+    await page.getByRole('button',{name:'Sign in'}).click()
+    await page.getByRole('link',{name:'Sales and billing'}).waitFor()
+    await page.getByRole('link',{name:'Sales and billing'}).click()
+    const browserCustomer='Browser JS customer'
+    await page.getByRole('button',{name:/Add customer/}).click()
+    await page.getByLabel('Customer name').fill(browserCustomer)
+    await page.getByLabel('Email').fill('browser@example.test')
+    await page.getByRole('button',{name:'Save customer'}).click()
+    await page.getByText('Customer saved.').waitFor()
+    await page.getByRole('button',{name:'Edit customer'}).click()
+    await page.getByLabel('Phone').fill('+91 9876543211')
+    await page.getByRole('button',{name:'Save customer'}).click()
+    await page.getByText('Customer saved.').waitFor()
+    await page.getByRole('button',{name:'Invoices'}).click()
+    await page.getByRole('button',{name:/Create invoice/}).click()
+    await page.getByRole('button',{name:'Select customer'}).click()
+    await page.getByRole('row').filter({hasText:browserCustomer}).getByRole('button',{name:'Select'}).click()
+    await page.getByRole('button',{name:/Add products/}).click()
+    await page.getByRole('row').filter({hasText:'Product 0'}).getByRole('button',{name:'Select'}).click()
+    await page.getByRole('row').filter({hasText:'Product 1'}).getByRole('button',{name:'Select'}).click()
+    await page.getByRole('button',{name:'Done'}).click()
+    await page.getByLabel('Quantity for Product 0').fill('3')
+    await page.getByLabel('Quantity for Product 1').fill('2')
+    await page.getByRole('button',{name:'Save draft and preview'}).click()
+    await page.getByRole('heading',{name:'Invoice preview'}).waitFor()
+    if (!(await page.locator('main').innerText()).includes('800.00')) throw Error('Browser preview total mismatch')
+    mkdirSync(resolve('../docs/integration/screenshots'),{recursive:true})
+    await page.screenshot({path:resolve('../docs/integration/screenshots/module-1-javascript-draft.png')})
+    await page.reload()
+    await page.getByRole('button',{name:'Invoices'}).click()
+    await page.getByRole('row').filter({hasText:browserCustomer}).filter({hasText:'draft'}).first().getByRole('button',{name:'View'}).click()
+    await page.getByRole('button',{name:'Edit draft'}).click()
+    await page.getByLabel('Quantity for Product 0').fill('4')
+    await page.getByRole('button',{name:'Save draft and preview'}).click()
+    await page.getByRole('heading',{name:'Invoice preview'}).waitFor()
+    if (!(await page.locator('main').innerText()).includes('900.00')) throw Error('Browser edited total mismatch')
+    await page.getByRole('button',{name:'Submit for approval'}).click()
+    await page.getByText('Submitted for owner approval.').waitFor()
+    if (await page.getByRole('button',{name:'Edit draft'}).count()) throw Error('Submitted invoice remains editable')
+    await page.setViewportSize({width:390,height:844})
+    if (await page.getByRole('button',{name:'Invoices',exact:true}).evaluate(el => getComputedStyle(el).whiteSpace) !== 'nowrap') throw Error('Mobile Sales navigation wraps')
+    await page.screenshot({path:resolve('../docs/integration/screenshots/module-1-javascript-submitted-mobile.png'),fullPage:true})
+    await page.getByRole('button',{name:'Sign out'}).click()
+    await page.getByRole('heading',{name:'Sign in'}).waitFor()
+    const ownerContext=await browser.newContext({viewport:{width:390,height:844}})
+    const owner=await ownerContext.newPage()
+    await owner.route('**/auth/v1/**',route => {
+      const path=new URL(route.request().url()).pathname
+      const user={id:ownerId,aud:'authenticated',role:'authenticated',email:'owner@example.test',app_metadata:{provider:'email',providers:['email']},user_metadata:{},created_at:new Date().toISOString()}
+      if(path.endsWith('/token')) return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},json:{access_token:ownerId,refresh_token:randomUUID(),token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user}})
+      return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},json:{}})
+    })
+    await owner.goto(base+'/sign-in')
+    await owner.getByRole('textbox',{name:'Email'}).fill('owner@example.test')
+    await owner.getByLabel('Password').fill('synthetic-password')
+    await owner.getByRole('button',{name:'Sign in'}).click()
+    await owner.getByRole('link',{name:'Sales and billing'}).click()
+    await owner.getByRole('button',{name:'Invoices'}).click()
+    await owner.getByRole('row').filter({hasText:browserCustomer}).filter({hasText:'submitted'}).first().waitFor()
+    await owner.getByRole('button',{name:'Sign out'}).click()
+    await owner.getByRole('heading',{name:'Sign in'}).waitFor()
+    await ownerContext.close()
+    await state.client!.query('RESET ROLE')
+    const browserInvoice=await state.client!.query('SELECT i.invoice_id FROM public.invoices i JOIN public.customers c USING(customer_id) WHERE c.customer_name=$1',[browserCustomer])
+    expect(browserInvoice.rows).toHaveLength(1)
+    const browserInvoiceId=browserInvoice.rows[0].invoice_id
+    await state.client!.query("INSERT INTO public.approval_history(invoice_id,submission_number,event_type,submitted_by,submitted_at,decision_by,decided_at,rejection_reason) SELECT h.invoice_id,h.submission_number,'rejected',h.submitted_by,h.submitted_at,$2,now(),'Correct browser quantity' FROM public.approval_history h WHERE h.invoice_id=$1 AND h.event_type='submitted' ORDER BY h.submission_number DESC LIMIT 1",[browserInvoiceId,ownerId])
+    await state.client!.query("UPDATE public.invoices SET invoice_status='draft',approval_status='not_submitted',revision=revision+1 WHERE invoice_id=$1",[browserInvoiceId])
+    await state.client!.query('SET LOCAL ROLE sales_isolated')
+    await page.getByRole('textbox',{name:'Email'}).fill('sales@example.test')
+    await page.getByLabel('Password').fill('synthetic-password')
+    await page.getByRole('button',{name:'Sign in'}).click()
+    await page.getByRole('link',{name:'Sales and billing'}).click()
+    await page.getByRole('button',{name:'Invoices'}).click()
+    await page.getByRole('row').filter({hasText:browserCustomer}).filter({hasText:'draft'}).first().getByRole('button',{name:'View'}).click()
+    await page.getByText('Previous rejection: Correct browser quantity').waitFor()
+    await page.getByRole('button',{name:'Edit draft'}).click()
+    await page.getByLabel('Quantity for Product 1').fill('3')
+    await page.getByRole('button',{name:'Save draft and preview'}).click()
+    await page.getByRole('button',{name:'Submit for approval'}).click()
+    await page.getByText('Submitted for owner approval.').waitFor()
+    await page.screenshot({path:resolve('../docs/integration/screenshots/module-1-javascript-resubmitted.png')})
+    await page.getByRole('button',{name:'Sign out'}).click()
+    await page.getByRole('heading',{name:'Sign in'}).waitFor()
+    await context.close()
+  } finally {
+    await browser.close()
+    await new Promise<void>((done,reject)=>server.close(error=>error?reject(error):done()))
+  }
 },60000)
 
 it('clears the actor across actual restricted-login transactions and pooled reuse', async () => {
