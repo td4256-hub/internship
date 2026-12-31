@@ -4,20 +4,21 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "build": "tsc -p tsconfig.build.json && node scripts/copy-certificate.mjs",
+    "dev": "node --watch src/server.js",
+    "build": "npm run staticcheck && node scripts/build.mjs",
     "start": "node dist/src/server.js",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "staticcheck": "eslint .",
+    "typecheck": "npm run staticcheck",
     "test": "vitest run tests",
-    "db:check": "tsx src/utils/db-check.ts",
-    "db:migrate:validate": "node --import tsx src/utils/migration-cli.ts validate",
-    "db:migrate:status": "node --import tsx src/utils/migration-cli.ts status",
-    "db:migrate": "node --import tsx src/utils/migration-cli.ts apply",
-    "db:schema:check": "node --import tsx src/utils/schema-check.ts",
-    "db:test": "vitest run integration/database.spec.ts",
-    "test:sales:isolated": "vitest run integration/sales-isolated.spec.ts",
-    "db:test:isolated": "vitest run --config vitest.database-isolated.config.ts"
+    "db:check": "node src/utils/db-check.js",
+    "db:migrate:validate": "node src/utils/migration-cli.js validate",
+    "db:migrate:status": "node src/utils/migration-cli.js status",
+    "db:migrate": "node src/utils/migration-cli.js apply",
+    "db:schema:check": "node src/utils/schema-check.js",
+    "db:test": "vitest run integration/database.spec.js",
+    "test:sales:isolated": "vitest run integration/sales-isolated.spec.js",
+    "db:test:isolated": "vitest run --config vitest.database-isolated.config.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
@@ -29,17 +30,9 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.34.0",
-    "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.3",
-    "@types/node": "^22.18.0",
-    "@types/pg": "^8.15.5",
-    "@types/supertest": "^6.0.3",
     "eslint": "^9.34.0",
     "globals": "^16.3.0",
     "supertest": "^7.1.3",
-    "tsx": "^4.20.5",
-    "typescript": "~5.9.2",
-    "typescript-eslint": "^8.41.0",
     "vitest": "^5.1.2"
   }
 }

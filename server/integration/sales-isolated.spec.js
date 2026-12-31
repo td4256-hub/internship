@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import { Pool, type PoolClient } from 'pg'
+import { Pool } from 'pg'
 import request from 'supertest'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -15,11 +15,11 @@ import { hasExcessRuntimePrivileges, runtimePrivilegeQuery } from '../src/config
 
 // This harness is deliberately fixed to localhost. It cannot target Supabase.
 // auth.users here is an empty local compatibility table, never Supabase Auth.
-const state = vi.hoisted(() => ({ client: null as PoolClient | null, failLines: false }))
+const state = vi.hoisted(() => ({ client: null, failLines: false }))
 vi.mock('../src/config/runtime-database.js', () => {
   const db = {
-    async query(sql: string, args?: unknown[]) {
-      const client = state.client!
+    async query(sql, args) {
+      const client = state.client
       if (sql.startsWith('BEGIN')) return client.query('SAVEPOINT api_transaction')
       if (sql === 'COMMIT') return client.query('RELEASE SAVEPOINT api_transaction')
       if (sql === 'ROLLBACK') {
@@ -37,16 +37,16 @@ vi.mock('../src/config/runtime-database.js', () => {
 const pool = new Pool({host:'127.0.0.1', port:55434, user:'postgres', database:'postgres'})
 const salesId = randomUUID(), ownerId = randomUUID(), inactiveId = randomUUID(), otherId = randomUUID()
 const products = [randomUUID(),randomUUID(),randomUUID()]
-let invoice: string, customer: string
+let invoice, customer
 let revision = 1
 const body = () => ({customer_id:customer,invoice_date:'2026-12-20',discount_percent:'0',demo_tax_percent:'0',items:products.map((product_id,i)=>({product_id,quantity:[3,2,1][i]}))})
-function api(method: 'get'|'post'|'patch', path: string, actor = salesId) {
+function api(method, path, actor = salesId) {
   return request(app)[method]('/api/v1/'+path).set('Authorization','Bearer '+actor)
 }
 beforeAll(async () => {
   const client = await pool.connect(); state.client = client
   await client.query('BEGIN')
-  for (const [id,role,active] of [[salesId,'sales_billing_staff',true],[ownerId,'business_owner',true],[inactiveId,'sales_billing_staff',false],[otherId,'finance_staff',true]] as const) {
+  for (const [id,role,active] of [[salesId,'sales_billing_staff',true],[ownerId,'business_owner',true],[inactiveId,'sales_billing_staff',false],[otherId,'finance_staff',true]]) {
     await client.query('INSERT INTO auth.users(id) VALUES ($1)',[id])
     await client.query('INSERT INTO public.users(user_id,role_id,full_name,is_active) SELECT $1,role_id,$2::text,$3 FROM public.roles WHERE role_name=$2::text',[id,role,active])
   }
@@ -63,9 +63,9 @@ afterAll(async () => {
 })
 it('verifies the full local migration schema, RLS, constraints and column grants',async()=>{ await checkSchema(pool) })
 it('matches the exact restricted grant inventory and denies actor-free reads',async()=>{
-  const grants = await state.client!.query(runtimePrivilegeQuery)
+  const grants = await state.client.query(runtimePrivilegeQuery)
   expect(hasExcessRuntimePrivileges(grants.rows)).toBe(false)
-  expect((await state.client!.query('SELECT * FROM public.customers')).rows).toEqual([])
+  expect((await state.client.query('SELECT * FROM public.customers')).rows).toEqual([])
 })
 it('denies unauthenticated, inactive and unrelated accounts',async()=>{
   await request(app).get('/api/v1/products').expect(401)
@@ -111,14 +111,14 @@ it('submits once, gives the owner visibility and locks edits',async()=>{
   await api('post','invoices/'+invoice+'/submit').send({revision}).expect(409)
   await api('patch','invoices/'+invoice).send({...body(),revision}).expect(409)
   expect((await api('get','invoices/'+invoice,ownerId).expect(200)).body.data.invoice_id).toBe(invoice)
-  expect((await state.client!.query('SELECT event_type FROM public.approval_history WHERE invoice_id=$1',[invoice])).rows).toEqual([{event_type:'submitted'}])
+  expect((await state.client.query('SELECT event_type FROM public.approval_history WHERE invoice_id=$1',[invoice])).rows).toEqual([{event_type:'submitted'}])
 })
-async function denied(sql:string,args:unknown[]=[]) {
-  await state.client!.query('SAVEPOINT denied_probe')
-  let error: unknown
-  try {const result=await state.client!.query(sql,args); if (result.rowCount===0 && /^(UPDATE|DELETE)/.test(sql)) error=Error('RLS denied row visibility')} catch(caught) {error=caught}
-  await state.client!.query('ROLLBACK TO SAVEPOINT denied_probe')
-  await state.client!.query('RELEASE SAVEPOINT denied_probe')
+async function denied(sql,args=[]) {
+  await state.client.query('SAVEPOINT denied_probe')
+  let error
+  try {const result=await state.client.query(sql,args); if (result.rowCount===0 && /^(UPDATE|DELETE)/.test(sql)) error=Error('RLS denied row visibility')} catch(caught) {error=caught}
+  await state.client.query('ROLLBACK TO SAVEPOINT denied_probe')
+  await state.client.query('RELEASE SAVEPOINT denied_probe')
   expect(error).toBeDefined()
 }
 it('denies direct approvals, issue numbers, payment writes, product writes and inventory changes',async()=>{
@@ -131,40 +131,40 @@ it('denies direct approvals, issue numbers, payment writes, product writes and i
 })
 it('edits and resubmits the same invoice after a simulated owner rejection', async () => {
   // Simulate Module 2's decision boundary under the isolated superuser only.
-  await state.client!.query('RESET ROLE')
-  await state.client!.query("INSERT INTO public.approval_history(invoice_id,submission_number,event_type,submitted_by,submitted_at,decision_by,decided_at,rejection_reason) SELECT h.invoice_id,h.submission_number,'rejected',h.submitted_by,h.submitted_at,$2,now(),'Correct quantities' FROM public.approval_history h WHERE h.invoice_id=$1 AND h.event_type='submitted' ORDER BY h.submission_number DESC LIMIT 1",[invoice,ownerId])
-  await state.client!.query("UPDATE public.invoices SET invoice_status='draft',approval_status='not_submitted',revision=revision+1 WHERE invoice_id=$1",[invoice])
-  await state.client!.query('SET LOCAL ROLE sales_isolated')
+  await state.client.query('RESET ROLE')
+  await state.client.query("INSERT INTO public.approval_history(invoice_id,submission_number,event_type,submitted_by,submitted_at,decision_by,decided_at,rejection_reason) SELECT h.invoice_id,h.submission_number,'rejected',h.submitted_by,h.submitted_at,$2,now(),'Correct quantities' FROM public.approval_history h WHERE h.invoice_id=$1 AND h.event_type='submitted' ORDER BY h.submission_number DESC LIMIT 1",[invoice,ownerId])
+  await state.client.query("UPDATE public.invoices SET invoice_status='draft',approval_status='not_submitted',revision=revision+1 WHERE invoice_id=$1",[invoice])
+  await state.client.query('SET LOCAL ROLE sales_isolated')
   const returned=await api('get','invoices/'+invoice).expect(200)
   expect(returned.body.data.rejection_reason).toBe('Correct quantities')
   const edited=await api('patch','invoices/'+invoice).send({...body(),revision:returned.body.data.revision}).expect(200)
   const resubmitted=await api('post','invoices/'+invoice+'/submit').send({revision:edited.body.data.revision}).expect(200)
   expect(resubmitted.body.data.invoice_id).toBe(invoice)
   expect(resubmitted.body.data.rejection_reason).toBe('Correct quantities')
-  await state.client!.query('RESET ROLE')
-  const events=await state.client!.query('SELECT submission_number,event_type FROM public.approval_history WHERE invoice_id=$1 ORDER BY submission_number,event_type',[invoice])
+  await state.client.query('RESET ROLE')
+  const events=await state.client.query('SELECT submission_number,event_type FROM public.approval_history WHERE invoice_id=$1 ORDER BY submission_number,event_type',[invoice])
   expect(events.rows).toEqual([{submission_number:1,event_type:'rejected'},{submission_number:1,event_type:'submitted'},{submission_number:2,event_type:'submitted'}])
-  expect((await state.client!.query('SELECT count(*)::int AS n FROM public.invoices WHERE invoice_id=$1',[invoice])).rows[0].n).toBe(1)
-  await state.client!.query('SET LOCAL ROLE sales_isolated')
+  expect((await state.client.query('SELECT count(*)::int AS n FROM public.invoices WHERE invoice_id=$1',[invoice])).rows[0].n).toBe(1)
+  await state.client.query('SET LOCAL ROLE sales_isolated')
 })
 it('retains downstream statuses and creates no inventory or payment side effects',async()=>{
-  await state.client!.query('RESET ROLE')
+  await state.client.query('RESET ROLE')
   for (const table of ['payments','stock_movements','inventory_balances','draft_inventory']) {
-    expect((await state.client!.query(`SELECT count(*)::int AS n FROM public.${table}`)).rows[0].n).toBe(0)
+    expect((await state.client.query(`SELECT count(*)::int AS n FROM public.${table}`)).rows[0].n).toBe(0)
   }
-  const row=(await state.client!.query('SELECT invoice_number,payment_status,fulfillment_status,issued_at FROM public.invoices WHERE invoice_id=$1',[invoice])).rows[0]
+  const row=(await state.client.query('SELECT invoice_number,payment_status,fulfillment_status,issued_at FROM public.invoices WHERE invoice_id=$1',[invoice])).rows[0]
   expect(row).toEqual({invoice_number:null,payment_status:'unpaid',fulfillment_status:'pending',issued_at:null})
   await denied('UPDATE public.products SET is_stock_item=false WHERE product_id=$1',[products[0]])
-  await state.client!.query('SET LOCAL ROLE sales_isolated')
+  await state.client.query('SET LOCAL ROLE sales_isolated')
 })
 
 it.runIf(Boolean(process.env.NEWMAN_BIN))('passes the 19 product-only Postman checks against real PostgreSQL and RLS', async () => {
   const server = app.listen(0, '127.0.0.1')
   try {
-    if (!server.listening) await new Promise<void>(resolve => server.once('listening',resolve))
+    if (!server.listening) await new Promise(resolve => server.once('listening',resolve))
     const address = server.address()
     if (!address || typeof address === 'string') throw Error('No local test listener')
-    const result = await promisify(execFile)(process.env.NEWMAN_BIN!, ['run',
+    const result = await promisify(execFile)(process.env.NEWMAN_BIN, ['run',
       fileURLToPath(new URL('../../docs/api/Sales.postman_collection.json',import.meta.url)),
       '--environment',fileURLToPath(new URL('../../docs/api/Sales.postman_environment.json',import.meta.url)),
       '--env-var','baseUrl=http://127.0.0.1:'+address.port+'/api/v1',
@@ -173,18 +173,18 @@ it.runIf(Boolean(process.env.NEWMAN_BIN))('passes the 19 product-only Postman ch
       '--reporters','cli','--bail'], {timeout:45000})
     expect(result.stdout).toMatch(/assertions/) // Newman exits nonzero for any failed assertion.
     console.log(result.stdout.slice(result.stdout.lastIndexOf('┌')))
-  } finally {await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
+  } finally {await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
 },60000)
 
 it.runIf(Boolean(process.env.PLAYWRIGHT_MODULE && process.env.BROWSER_BIN))('runs the built Sales UI against isolated PostgreSQL with synthetic Auth', async () => {
-  const { chromium } = await import(process.env.PLAYWRIGHT_MODULE!)
+  const { chromium } = await import(process.env.PLAYWRIGHT_MODULE)
   const dist = resolve('../client/dist')
   const web = express()
   web.use(app)
   web.use(express.static(dist))
   web.use((_req,res) => res.sendFile(resolve(dist,'index.html')))
   const server = web.listen(0,'127.0.0.1')
-  if (!server.listening) await new Promise<void>(done => server.once('listening',done))
+  if (!server.listening) await new Promise(done => server.once('listening',done))
   const address=server.address()
   if (!address || typeof address === 'string') throw Error('No browser listener')
   const browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_BIN,args:['--no-sandbox']})
@@ -229,7 +229,7 @@ it.runIf(Boolean(process.env.PLAYWRIGHT_MODULE && process.env.BROWSER_BIN))('run
     await page.getByRole('heading',{name:'Invoice preview'}).waitFor()
     if (!(await page.locator('main').innerText()).includes('800.00')) throw Error('Browser preview total mismatch')
     mkdirSync(resolve('../docs/integration/screenshots'),{recursive:true})
-    await page.screenshot({path:resolve('../docs/integration/screenshots/module-1-javascript-draft.png')})
+    await page.screenshot({path:resolve('../docs/integration/screenshots/repository-javascript-draft.png')})
     await page.reload()
     await page.getByRole('button',{name:'Invoices'}).click()
     await page.getByRole('row').filter({hasText:browserCustomer}).filter({hasText:'draft'}).first().getByRole('button',{name:'View'}).click()
@@ -242,8 +242,8 @@ it.runIf(Boolean(process.env.PLAYWRIGHT_MODULE && process.env.BROWSER_BIN))('run
     await page.getByText('Submitted for owner approval.').waitFor()
     if (await page.getByRole('button',{name:'Edit draft'}).count()) throw Error('Submitted invoice remains editable')
     await page.setViewportSize({width:390,height:844})
-    if (await page.getByRole('button',{name:'Invoices',exact:true}).evaluate(el => getComputedStyle(el).whiteSpace) !== 'nowrap') throw Error('Mobile Sales navigation wraps')
-    await page.screenshot({path:resolve('../docs/integration/screenshots/module-1-javascript-submitted-mobile.png'),fullPage:true})
+    if (await page.getByRole('button',{name:'Invoices',exact:true}).evaluate(el => el.ownerDocument.defaultView.getComputedStyle(el).whiteSpace) !== 'nowrap') throw Error('Mobile Sales navigation wraps')
+    await page.screenshot({path:resolve('../docs/integration/screenshots/repository-javascript-submitted-mobile.png'),fullPage:true})
     await page.getByRole('button',{name:'Sign out'}).click()
     await page.getByRole('heading',{name:'Sign in'}).waitFor()
     const ownerContext=await browser.newContext({viewport:{width:390,height:844}})
@@ -264,13 +264,29 @@ it.runIf(Boolean(process.env.PLAYWRIGHT_MODULE && process.env.BROWSER_BIN))('run
     await owner.getByRole('button',{name:'Sign out'}).click()
     await owner.getByRole('heading',{name:'Sign in'}).waitFor()
     await ownerContext.close()
-    await state.client!.query('RESET ROLE')
-    const browserInvoice=await state.client!.query('SELECT i.invoice_id FROM public.invoices i JOIN public.customers c USING(customer_id) WHERE c.customer_name=$1',[browserCustomer])
+    const financeContext=await browser.newContext({viewport:{width:1360,height:800}})
+    const finance=await financeContext.newPage()
+    await finance.route('**/auth/v1/**',route => {
+      const path=new URL(route.request().url()).pathname
+      const user={id:otherId,aud:'authenticated',role:'authenticated',email:'finance@example.test',app_metadata:{provider:'email',providers:['email']},user_metadata:{},created_at:new Date().toISOString()}
+      if(path.endsWith('/token')) return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},json:{access_token:otherId,refresh_token:randomUUID(),token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user}})
+      return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},json:{}})
+    })
+    await finance.goto(base+'/sign-in')
+    await finance.getByRole('textbox',{name:'Email'}).fill('finance@example.test')
+    await finance.getByLabel('Password').fill('synthetic-password')
+    await finance.getByRole('button',{name:'Sign in'}).click()
+    await finance.getByRole('link',{name:'Finance'}).click()
+    await finance.getByRole('heading',{name:'Finance overview'}).waitFor()
+    await finance.screenshot({path:resolve('../docs/integration/screenshots/repository-javascript-finance.png')})
+    await financeContext.close()
+    await state.client.query('RESET ROLE')
+    const browserInvoice=await state.client.query('SELECT i.invoice_id FROM public.invoices i JOIN public.customers c USING(customer_id) WHERE c.customer_name=$1',[browserCustomer])
     expect(browserInvoice.rows).toHaveLength(1)
     const browserInvoiceId=browserInvoice.rows[0].invoice_id
-    await state.client!.query("INSERT INTO public.approval_history(invoice_id,submission_number,event_type,submitted_by,submitted_at,decision_by,decided_at,rejection_reason) SELECT h.invoice_id,h.submission_number,'rejected',h.submitted_by,h.submitted_at,$2,now(),'Correct browser quantity' FROM public.approval_history h WHERE h.invoice_id=$1 AND h.event_type='submitted' ORDER BY h.submission_number DESC LIMIT 1",[browserInvoiceId,ownerId])
-    await state.client!.query("UPDATE public.invoices SET invoice_status='draft',approval_status='not_submitted',revision=revision+1 WHERE invoice_id=$1",[browserInvoiceId])
-    await state.client!.query('SET LOCAL ROLE sales_isolated')
+    await state.client.query("INSERT INTO public.approval_history(invoice_id,submission_number,event_type,submitted_by,submitted_at,decision_by,decided_at,rejection_reason) SELECT h.invoice_id,h.submission_number,'rejected',h.submitted_by,h.submitted_at,$2,now(),'Correct browser quantity' FROM public.approval_history h WHERE h.invoice_id=$1 AND h.event_type='submitted' ORDER BY h.submission_number DESC LIMIT 1",[browserInvoiceId,ownerId])
+    await state.client.query("UPDATE public.invoices SET invoice_status='draft',approval_status='not_submitted',revision=revision+1 WHERE invoice_id=$1",[browserInvoiceId])
+    await state.client.query('SET LOCAL ROLE sales_isolated')
     await page.getByRole('textbox',{name:'Email'}).fill('sales@example.test')
     await page.getByLabel('Password').fill('synthetic-password')
     await page.getByRole('button',{name:'Sign in'}).click()
@@ -283,13 +299,13 @@ it.runIf(Boolean(process.env.PLAYWRIGHT_MODULE && process.env.BROWSER_BIN))('run
     await page.getByRole('button',{name:'Save draft and preview'}).click()
     await page.getByRole('button',{name:'Submit for approval'}).click()
     await page.getByText('Submitted for owner approval.').waitFor()
-    await page.screenshot({path:resolve('../docs/integration/screenshots/module-1-javascript-resubmitted.png')})
+    await page.screenshot({path:resolve('../docs/integration/screenshots/repository-javascript-resubmitted.png')})
     await page.getByRole('button',{name:'Sign out'}).click()
     await page.getByRole('heading',{name:'Sign in'}).waitFor()
     await context.close()
   } finally {
     await browser.close()
-    await new Promise<void>((done,reject)=>server.close(error=>error?reject(error):done()))
+    await new Promise((done,reject)=>server.close(error=>error?reject(error):done()))
   }
 },60000)
 

@@ -1,10 +1,5 @@
-import type { RequestHandler } from 'express'
 import { authDependencies } from './dependencies.js'
-import type { AuthenticatedUser } from './types.js'
-
-declare module 'express-serve-static-core' { interface Request { authUser?: AuthenticatedUser } }
-
-export const requireAuth: RequestHandler = async (req, res, next) => {
+export const requireAuth = async (req, res, next) => {
   const match = /^Bearer (\S+)$/i.exec(req.header('authorization') ?? '')
   if (!match) { res.status(401).json({ error: { code: 'unauthenticated', message: 'Bearer token required' } }); return }
   try {
@@ -17,12 +12,12 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
   } catch (error) { next(error) }
 }
 
-export const requirePermission = (permission: string): RequestHandler => (req, res, next) => {
+export const requirePermission = (permission) => (req, res, next) => {
   if (!req.authUser?.permissions.includes(permission)) { res.status(403).json({ error: { code: 'forbidden', message: 'Permission denied' } }); return }
   next()
 }
 
-export const requireOwner: RequestHandler = (req, res, next) => {
+export const requireOwner = (req, res, next) => {
   if (req.authUser?.role !== 'business_owner') { res.status(403).json({ error: { code: 'forbidden', message: 'Owner access required' } }); return }
   next()
 }

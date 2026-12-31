@@ -7,7 +7,7 @@ import { app } from '../src/app.js'
 import { env } from '../src/config/env.js'
 import { validateRuntimeDatabase, closeRuntimeDatabase } from '../src/config/runtime-database.js'
 const secretPath = process.env.OWNER_REVIEW_ENV_PATH
-let sessionClient: ReturnType<typeof createClient> | undefined
+let sessionClient
 try {
   if (!secretPath || !existsSync(secretPath)) {
     console.log('BLOCKED: configure an ignored owner-review environment file; no credentials or identity changes were attempted')

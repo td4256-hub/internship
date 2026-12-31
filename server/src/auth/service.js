@@ -1,10 +1,8 @@
 import { authDependencies } from './dependencies.js'
-import type { AuthenticatedUser } from './types.js'
-
 export const userService = {
   list: () => authDependencies.listUsers(),
-  create: (email: string, fullName: string, role: string) => authDependencies.provision(email, fullName, role),
-  async update(actor: AuthenticatedUser, id: string, changes: { role?: string; isActive?: boolean; fullName?: string }) {
+  create: (email, fullName, role) => authDependencies.provision(email, fullName, role),
+  async update(actor, id, changes) {
     if (actor.id === id && (changes.role !== undefined || changes.isActive === false)) return { forbidden: true }
     if (actor.role !== 'business_owner' && (changes.role === 'business_owner' || changes.role === 'system_administrator')) return { forbidden: true }
     if (actor.role !== 'business_owner') {

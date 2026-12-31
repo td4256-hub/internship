@@ -2,19 +2,14 @@ import { createHash } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
-import type { Pool, PoolClient } from 'pg'
-
 export const migrationsDirectory = fileURLToPath(new URL('../../database/migrations/', import.meta.url))
 const advisoryLockKey = '72681845517703'
 const historyTable = 'vhir_migrations.history'
 
-export interface Migration { name: string; sql: string; checksum: string }
-export interface AppliedMigration { name: string; checksum: string }
-
-export async function loadMigrations(directory = migrationsDirectory): Promise<Migration[]> {
+export async function loadMigrations(directory = migrationsDirectory) {
   const names = (await readdir(directory)).filter((name) => name.endsWith('.sql')).sort()
   if (names.length === 0) throw new Error('No migrations found')
-  const migrations: Migration[] = []
+  const migrations = []
   for (const [index, name] of names.entries()) {
     if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(name) || Number(name.slice(0, 3)) !== index + 1) {
       throw new Error(`Migration order must be contiguous, starting at 001: ${name}`)
@@ -26,7 +21,7 @@ export async function loadMigrations(directory = migrationsDirectory): Promise<M
   return migrations
 }
 
-export function inspectHistory(migrations: Migration[], applied: AppliedMigration[]): { pending: Migration[]; applied: AppliedMigration[] } {
+export function inspectHistory(migrations, applied) {
   const known = new Map(migrations.map((migration) => [migration.name, migration]))
   for (const row of applied) {
     const migration = known.get(row.name)
@@ -41,21 +36,21 @@ export function inspectHistory(migrations: Migration[], applied: AppliedMigratio
   return { pending, applied }
 }
 
-async function readHistory(client: PoolClient): Promise<AppliedMigration[]> {
-  const exists = await client.query<{ exists: string | null }>(`SELECT to_regclass('${historyTable}')::text AS exists`)
+async function readHistory(client) {
+  const exists = await client.query(`SELECT to_regclass('${historyTable}')::text AS exists`)
   if (!exists.rows[0]?.exists) return []
-  const result = await client.query<AppliedMigration>(`SELECT name, checksum FROM ${historyTable} ORDER BY name`)
+  const result = await client.query(`SELECT name, checksum FROM ${historyTable} ORDER BY name`)
   return result.rows
 }
 
-export async function migrationStatus(pool: Pool, migrations: Migration[]) {
+export async function migrationStatus(pool, migrations) {
   const client = await pool.connect()
   try { return inspectHistory(migrations, await readHistory(client)) }
   finally { client.release() }
 }
 
-export async function applyMigrations(pool: Pool, migrations: Migration[]): Promise<string[]> {
-  const appliedNow: string[] = []
+export async function applyMigrations(pool, migrations) {
+  const appliedNow = []
   for (const migration of migrations) {
     const client = await pool.connect()
     let releaseWithError = false
@@ -108,7 +103,7 @@ export async function applyMigrations(pool: Pool, migrations: Migration[]): Prom
   return appliedNow
 }
 
-async function reconcileCommit(pool: Pool, migrations: Migration[], name: string): Promise<boolean> {
+async function reconcileCommit(pool, migrations, name) {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')

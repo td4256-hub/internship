@@ -80,7 +80,7 @@ This separate check does not create an identity or business record. Configure ig
 ```bash
 DOTENV_CONFIG_PATH="$HOME/projects/internship/server/.env" \
 OWNER_REVIEW_ENV_PATH="$HOME/projects/internship/server/.env.owner-review" \
-node --import tsx server/scripts/owner-access-review.ts
+node server/scripts/owner-access-review.js
 ```
 
 The script signs in, verifies live owner Auth and users/sales read APIs, refreshes its session, and signs out with `scope: local` so it does not terminate the owner's other sessions. It suppresses credentials, tokens and row bodies. It does not claim browser refresh/persistence coverage.

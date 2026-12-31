@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "npm run staticcheck && vite build",
     "lint": "eslint .",
-    "typecheck": "tsc -b --pretty false"
+    "staticcheck": "eslint .",
+    "typecheck": "npm run staticcheck"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
@@ -19,16 +20,12 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.34.0",
-    "@types/node": "^22.18.0",
-    "@types/react": "^19.1.10",
-    "@types/react-dom": "^19.1.7",
     "@vitejs/plugin-react": "^4.7.0",
     "eslint": "^9.34.0",
+    "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.20",
     "globals": "^16.3.0",
-    "typescript": "~5.9.2",
-    "typescript-eslint": "^8.41.0",
     "vite": "^6.3.5"
   }
 }

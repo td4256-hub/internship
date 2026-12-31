@@ -3,7 +3,7 @@ import { Pool } from 'pg'
 import { loadMigrations } from '../src/utils/migrations.js'
 import { pool, closeDatabase } from '../src/config/migration-database.js'
 const local = new Pool({host:'127.0.0.1',port:55434,user:'postgres',database:'postgres'})
-async function snapshot(db: Pool, functions: string[]) {
+async function snapshot(db, functions) {
   const client=await db.connect()
   try {
     await client.query('BEGIN READ ONLY')
@@ -15,7 +15,7 @@ async function snapshot(db: Pool, functions: string[]) {
       policies:"SELECT tablename,policyname,permissive,roles::text[],cmd,qual,with_check FROM pg_policies WHERE schemaname='public' ORDER BY tablename,policyname",
       triggers:"SELECT tgrelid::regclass::text AS relation,tgname,pg_get_triggerdef(oid) AS definition,tgenabled FROM pg_trigger WHERE NOT tgisinternal AND tgrelid IN (SELECT oid FROM pg_class WHERE relnamespace='public'::regnamespace) ORDER BY 1,2",
     }
-    const result:Record<string,unknown[]>={}
+    const result={}
     for (const [name,sql] of Object.entries(queries)) result[name]=(await client.query(sql)).rows
     result.functions=(await client.query("SELECT proname,pg_get_functiondef(oid) AS definition,prosecdef,proconfig FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname=ANY($1::text[]) ORDER BY proname",[functions])).rows
     return result
