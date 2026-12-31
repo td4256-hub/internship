@@ -1,8 +1,7 @@
 import Sales from './sales/Sales'
 import Finance from './finance/Finance.jsx'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes } from 'react-router-dom'
-import type { Session } from '@supabase/supabase-js'
 import { supabase } from './services/supabase'
 import { getMe } from './services/api'
 function SignIn() {
@@ -10,7 +9,7 @@ function SignIn() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
 
-  async function submit(event: FormEvent) {
+  async function submit(event) {
     event.preventDefault()
     setError('')
 
@@ -58,9 +57,9 @@ function SignIn() {
   )
 }
 
-function Protected({ session }: { session: Session }) {
+function Protected({ session }) {
   const [name, setName] = useState('Loading profile…')
-  const [permissions, setPermissions] = useState<string[]>([])
+  const [permissions, setPermissions] = useState([])
   const [profileError, setProfileError] = useState('')
 
   useEffect(() => {
@@ -124,7 +123,7 @@ function Protected({ session }: { session: Session }) {
 }
 
 export default function App() {
-  const [session, setSession] = useState<Session | null>(null)
+  const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {

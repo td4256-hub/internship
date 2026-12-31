@@ -1,4 +1,6 @@
-# Module 1 JavaScript conversion — final acceptance record
+# Module 1 JavaScript conversion — historical acceptance record
+
+**Current source and commands:** the subsequent [repository-wide JavaScript migration](repository-javascript-migration.md) converted the shared TS/TSX files and tests referenced below. This record preserves the earlier Module 1-only acceptance evidence; use the repository-wide report for current file paths, tooling, screenshots and commit instructions.
 
 ## Reason, scope and recovery
 
@@ -55,22 +57,3 @@ The ignored maintenance URL parses as a project-scoped PostgreSQL username, a pa
 4. **Demonstration readiness:** Reproducible isolated demonstration ready with synthetic Auth; live hosted demonstration needs approved credentials/fixtures.
 5. **Hosted acceptance:** Pending read-only connectivity and credential repair.
 6. **Cross-module integration:** Sales handoff is verified; owner decision, issuance and physical handover remain Module 2 responsibilities.
-
-## Pre-commit review and suggested handoff
-
-Review the complete uncommitted diff against `main`, including preserved audit work. Confirm there are no generated JSX runtime calls, duplicate Sales implementations, tracked secrets/build artifacts or migration edits. Recommended commit message: `fix(sales): convert module 1 UI to maintainable JavaScript`.
-
-For an authorized future commit and push, the project lead can run:
-
-```bash
-git status --short
-git diff --check
-git diff --stat
-git add .gitignore Development_Status.md client/src/App.tsx client/src/sales docs/api/sales.md docs/integration/module-1-* docs/integration/screenshots server/integration/sales-isolated.spec.ts server/src/config/runtime-privileges.ts server/src/finance/controller.js server/src/finance/store.js server/src/utils/schema-check.ts server/tests/runtime-privileges.test.ts client/tsconfig.app.tsbuildinfo client/tsconfig.node.tsbuildinfo
-git diff --cached --check
-git diff --cached --name-only
-git commit -m "fix(sales): convert module 1 UI to maintainable JavaScript"
-git push -u origin fix/module-1-review-readiness
-```
-
-The previously uncommitted `docs/integration/post-merge-requirements-audit-2026-12-31.md` should be reviewed and staged separately if the project lead wants to publish it. The commands above are documentation only and were **not executed**.

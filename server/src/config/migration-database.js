@@ -19,6 +19,6 @@ export const pool = env.DATABASE_URL
   ? new Pool({ connectionString: env.DATABASE_URL, max: 10, idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000, ssl: { ca, rejectUnauthorized: true } })
   : null
 
-export async function closeDatabase(): Promise<void> {
+export async function closeDatabase() {
   if (pool) await pool.end()
 }

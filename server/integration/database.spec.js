@@ -1,19 +1,18 @@
 import { beforeAll, afterAll, describe, expect, it } from 'vitest'
 import { randomUUID } from 'node:crypto'
-import type { PoolClient } from 'pg'
 import { pool } from '../src/config/migration-database.js'
 
 if (!pool) throw new Error('DATABASE_URL is required for database integration tests')
-let client: PoolClient
+let client
 const fixture = {
   role: '', permission: '', customer: '', supplier: '', supplier2: '', category: '', product: '', warehouse: '',
 }
 const token = randomUUID()
 
-async function failure(sql: string, values: unknown[], code?: string) {
+async function failure(sql, values, code) {
   await client.query('SAVEPOINT vhir_expected_failure')
-  let error: Error & { code?: string } | undefined
-  try { await client.query(sql, values) } catch (caught) { error = caught as Error & { code?: string } }
+  let error
+  try { await client.query(sql, values) } catch (caught) { error = caught }
   await client.query('ROLLBACK TO SAVEPOINT vhir_expected_failure')
   await client.query('RELEASE SAVEPOINT vhir_expected_failure')
   expect(error, `Expected SQL failure: ${sql}`).toBeDefined()
@@ -21,31 +20,31 @@ async function failure(sql: string, values: unknown[], code?: string) {
 }
 
 beforeAll(async () => {
-  client = await pool!.connect()
+  client = await pool.connect()
   await client.query('BEGIN')
   await client.query("SET LOCAL statement_timeout = '15s'")
-  const role = await client.query<{ role_id: string }>("INSERT INTO public.roles(role_name) VALUES ('business_owner') ON CONFLICT (role_name) DO UPDATE SET role_name = EXCLUDED.role_name RETURNING role_id")
+  const role = await client.query("INSERT INTO public.roles(role_name) VALUES ('business_owner') ON CONFLICT (role_name) DO UPDATE SET role_name = EXCLUDED.role_name RETURNING role_id")
   fixture.role = role.rows[0].role_id
-  const permission = await client.query<{ permission_id: string }>('INSERT INTO public.permissions(permission_name) VALUES ($1) RETURNING permission_id', [`integration_${token}`])
+  const permission = await client.query('INSERT INTO public.permissions(permission_name) VALUES ($1) RETURNING permission_id', [`integration_${token}`])
   fixture.permission = permission.rows[0].permission_id
-  const customer = await client.query<{ customer_id: string }>('INSERT INTO public.customers(customer_name) VALUES ($1) RETURNING customer_id', [`integration_${token}`])
+  const customer = await client.query('INSERT INTO public.customers(customer_name) VALUES ($1) RETURNING customer_id', [`integration_${token}`])
   fixture.customer = customer.rows[0].customer_id
-  const supplier = await client.query<{ supplier_id: string }>('INSERT INTO public.suppliers(supplier_name) VALUES ($1) RETURNING supplier_id', [`integration_${token}`])
+  const supplier = await client.query('INSERT INTO public.suppliers(supplier_name) VALUES ($1) RETURNING supplier_id', [`integration_${token}`])
   fixture.supplier = supplier.rows[0].supplier_id
-  const supplier2 = await client.query<{ supplier_id: string }>('INSERT INTO public.suppliers(supplier_name) VALUES ($1) RETURNING supplier_id', [`integration_other_${token}`])
+  const supplier2 = await client.query('INSERT INTO public.suppliers(supplier_name) VALUES ($1) RETURNING supplier_id', [`integration_other_${token}`])
   fixture.supplier2 = supplier2.rows[0].supplier_id
-  const category = await client.query<{ category_id: string }>('INSERT INTO public.categories(category_name) VALUES ($1) RETURNING category_id', [`integration_${token}`])
+  const category = await client.query('INSERT INTO public.categories(category_name) VALUES ($1) RETURNING category_id', [`integration_${token}`])
   fixture.category = category.rows[0].category_id
-  const product = await client.query<{ product_id: string }>('INSERT INTO public.products(category_id,sku,product_name,selling_price) VALUES ($1,$2,$3,10) RETURNING product_id', [fixture.category, `integration_${token}`, 'Integration product'])
+  const product = await client.query('INSERT INTO public.products(category_id,sku,product_name,selling_price) VALUES ($1,$2,$3,10) RETURNING product_id', [fixture.category, `integration_${token}`, 'Integration product'])
   fixture.product = product.rows[0].product_id
-  const warehouse = await client.query<{ warehouse_id: string }>('INSERT INTO public.warehouses(warehouse_name) VALUES ($1) RETURNING warehouse_id', [`integration_${token}`])
+  const warehouse = await client.query('INSERT INTO public.warehouses(warehouse_name) VALUES ($1) RETURNING warehouse_id', [`integration_${token}`])
   fixture.warehouse = warehouse.rows[0].warehouse_id
 })
 afterAll(async () => {
   if (client) { try { await client.query('ROLLBACK') } finally { client.release() } }
-  const check = await pool!.query('SELECT count(*)::int AS n FROM public.products WHERE product_id = $1', [fixture.product])
+  const check = await pool.query('SELECT count(*)::int AS n FROM public.products WHERE product_id = $1', [fixture.product])
   expect(check.rows[0].n).toBe(0)
-  await pool!.end()
+  await pool.end()
 })
 
 describe('live database integrity, rollback-only', () => {
@@ -127,7 +126,7 @@ describe('live database integrity, rollback-only', () => {
     await failure("INSERT INTO public.approval_history(invoice_id,submission_number,event_type,submitted_by,submitted_at,decision_by,decided_at,rejection_reason) VALUES ($1,1,'rejected',$2,now(),$3,now(),'No')", [randomUUID(), randomUUID(), randomUUID()], 'P0001')
   })
   it('makes audit history append-only', async () => {
-    const row = await client.query<{ audit_id: string }>("INSERT INTO public.audit_logs(action,entity_type) VALUES ('integration','test') RETURNING audit_id")
+    const row = await client.query("INSERT INTO public.audit_logs(action,entity_type) VALUES ('integration','test') RETURNING audit_id")
     await failure('UPDATE public.audit_logs SET action = $1 WHERE audit_id=$2', ['changed', row.rows[0].audit_id], 'P0001')
     await failure('DELETE FROM public.audit_logs WHERE audit_id=$1', [row.rows[0].audit_id], 'P0001')
   })
@@ -137,8 +136,8 @@ describe('live database integrity, rollback-only', () => {
   it('denies anonymous and unrelated authenticated table access', async () => {
     await client.query('SAVEPOINT role_check')
     await client.query('SET LOCAL ROLE anon')
-    let error: { code?: string } | undefined
-    try { await client.query('SELECT * FROM public.customers') } catch (caught) { error = caught as { code?: string } }
+    let error
+    try { await client.query('SELECT * FROM public.customers') } catch (caught) { error = caught }
     expect(error?.code).toBe('42501')
     await client.query('ROLLBACK TO SAVEPOINT role_check')
     await client.query('RELEASE SAVEPOINT role_check')
@@ -159,17 +158,17 @@ describe('live database integrity, rollback-only', () => {
     expect(row.rows[0].table_name).toBeNull()
   })
   it('holds a transaction-scoped advisory lock through the transaction pooler', async () => {
-    const first = await pool!.connect()
-    const second = await pool!.connect()
+    const first = await pool.connect()
+    const second = await pool.connect()
     const key = '72681845517704'
     try {
       await first.query('BEGIN')
       await second.query('BEGIN')
       await first.query(`SELECT pg_advisory_xact_lock(${key})`)
-      const blocked = await second.query<{ acquired: boolean }>(`SELECT pg_try_advisory_xact_lock(${key}) AS acquired`)
+      const blocked = await second.query(`SELECT pg_try_advisory_xact_lock(${key}) AS acquired`)
       expect(blocked.rows[0].acquired).toBe(false)
       await first.query('ROLLBACK')
-      const acquired = await second.query<{ acquired: boolean }>(`SELECT pg_try_advisory_xact_lock(${key}) AS acquired`)
+      const acquired = await second.query(`SELECT pg_try_advisory_xact_lock(${key}) AS acquired`)
       expect(acquired.rows[0].acquired).toBe(true)
     } finally {
       await first.query('ROLLBACK').catch(() => undefined)
@@ -179,17 +178,17 @@ describe('live database integrity, rollback-only', () => {
     }
   }, 20_000)
   it('serializes concurrent duplicate SKU attempts without retaining data', async () => {
-    const first = await pool!.connect()
-    const second = await pool!.connect()
+    const first = await pool.connect()
+    const second = await pool.connect()
     const sku = `concurrent_${randomUUID()}`
     try {
       await first.query('BEGIN')
       await second.query('BEGIN')
       await second.query("SET LOCAL lock_timeout = '750ms'")
       await first.query('INSERT INTO public.products(sku,product_name,selling_price) VALUES ($1,$2,1)', [sku, 'Concurrent'])
-      let code: string | undefined
+      let code
       try { await second.query('INSERT INTO public.products(sku,product_name,selling_price) VALUES ($1,$2,1)', [sku, 'Concurrent']) }
-      catch (error) { code = (error as { code?: string }).code }
+      catch (error) { code = (error).code }
       expect(code).toBe('55P03')
     } finally {
       await first.query('ROLLBACK').catch(() => undefined)

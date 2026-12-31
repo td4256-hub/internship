@@ -1,34 +1,23 @@
 import { supabase } from '../config/supabase.js'
 import { runtimePool } from '../config/runtime-database.js'
 import { authAdmin } from '../config/auth-admin.js'
-import type { AuthenticatedUser } from './types.js'
-
 export const authDependencies = {
-  async verify(token: string) {
-  if (!supabase) {
-    console.error('Backend Supabase client is missing')
-    throw new Error('Supabase Auth is not configured')
-  }
+  async verify(token) {
+    if (!supabase) {
+      throw new Error('Supabase Auth is not configured')
+    }
 
-  const { data, error } = await supabase.auth.getUser(token)
+    const { data, error } = await supabase.auth.getUser(token)
+    if (error) return null
 
-console.log('AUTH ERROR DETAILS:', JSON.stringify(error, null, 2))
+    if (!data.user) return null
 
-  if (error) {
-    console.error('AUTH VERIFY FAILED:', error.message, error.status)
-    return null
-  }
-
-  console.log('AUTH VERIFY SUCCESS:', data.user?.id)
-
-  if (!data.user) return null
-
-  return {
-    id: data.user.id,
-    email: data.user.email ?? null
-  }
-},
-  async findUser(id: string, email: string | null): Promise<AuthenticatedUser | null> {
+    return {
+      id: data.user.id,
+      email: data.user.email ?? null
+    }
+  },
+  async findUser(id, email) {
     if (!runtimePool) throw new Error('Runtime database is not configured')
     const result = await runtimePool.query(`SELECT u.user_id, u.full_name, u.is_active, r.role_name,
       COALESCE(array_agg(p.permission_name) FILTER (WHERE p.permission_name IS NOT NULL), '{}') AS permissions
@@ -45,7 +34,7 @@ console.log('AUTH ERROR DETAILS:', JSON.stringify(error, null, 2))
     const result = await runtimePool.query('SELECT u.user_id AS id, u.full_name AS "fullName", u.is_active AS "isActive", r.role_name AS role FROM public.users u JOIN public.roles r ON r.role_id = u.role_id ORDER BY u.created_at')
     return result.rows
   },
-  async provision(email: string, fullName: string, role: string) {
+  async provision(email, fullName, role) {
     if (!authAdmin || !runtimePool) throw new Error('Provisioning is not configured')
     const { data, error } = await authAdmin.auth.admin.inviteUserByEmail(email)
     if (error || !data.user) throw new Error('Auth invitation failed')
@@ -57,7 +46,7 @@ console.log('AUTH ERROR DETAILS:', JSON.stringify(error, null, 2))
     }
     return { id: data.user.id, fullName, role, isActive: true }
   },
-  async updateUser(actor: AuthenticatedUser, id: string, changes: { role?: string; isActive?: boolean; fullName?: string }) {
+  async updateUser(actor, id, changes) {
     if (!runtimePool) throw new Error('Runtime database is not configured')
     const result = await runtimePool.query(`UPDATE public.users SET
       role_id = CASE WHEN $2::text IS NULL THEN role_id ELSE (SELECT role_id FROM public.roles WHERE role_name = $2) END,

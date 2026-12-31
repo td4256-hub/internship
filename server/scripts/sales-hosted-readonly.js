@@ -56,8 +56,8 @@ try {
       'EXPLAIN UPDATE public.products SET selling_price=selling_price WHERE false',
     ]) {
       await client.query('SAVEPOINT privilege_probe')
-      let code: string | undefined
-      try {await client.query(sql)} catch(error) {code=(error as {code?:string}).code}
+      let code
+      try {await client.query(sql)} catch(error) {code=(error).code}
       await client.query('ROLLBACK TO SAVEPOINT privilege_probe')
       await client.query('RELEASE SAVEPOINT privilege_probe')
       if (code!=='42501') throw Error('Prohibited statement passed privilege planning')

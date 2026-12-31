@@ -1,6 +1,6 @@
 import console from 'node:console'
 import process from 'node:process'
-// Run from server with node --import tsx scripts/sales-review.js.
+// Run from server with node scripts/sales-review.js.
 // This maintenance-only report never lists customer records, users or connection strings.
 import { pool, closeDatabase } from '../src/config/migration-database.js'
 const tables = [

@@ -1,5 +1,5 @@
 // Exact maximum privileges for the existing login, including inherited grants.
-export const runtimeGrants: Record<string, { select?: boolean; insert?: string[]; update?: string[]; delete?: boolean }> = {
+export const runtimeGrants = {
   users: { select: true, insert: ['user_id','role_id','full_name'], update: ['role_id','full_name','is_active'] },
   roles: { select: true }, permissions: { select: true }, role_permissions: { select: true },
   customers: { select: true, insert: ['customer_name','email','phone','billing_address','is_active'], update: ['customer_name','email','phone','billing_address','is_active'] },
@@ -12,8 +12,7 @@ export const runtimeGrants: Record<string, { select?: boolean; insert?: string[]
   payments: { select: true },
   invoice_outstanding: { select: true },
 }
-export interface RuntimePrivilege { table: string; column: string; operation: string; allowed: boolean; owned: boolean; rls: boolean; kind?: string; security_invoker?: boolean }
-export function hasExcessRuntimePrivileges(rows: RuntimePrivilege[]) {
+export function hasExcessRuntimePrivileges(rows) {
   return rows.some(row => {
     const protectedView = row.kind === 'v' && row.security_invoker === true && row.operation === 'SELECT' && row.table === 'invoice_outstanding'
     if (row.owned || (!row.rls && row.allowed && !protectedView)) return true

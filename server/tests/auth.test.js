@@ -6,7 +6,7 @@ import express from 'express'
 import { requireOwner } from '../src/auth/middleware.js'
 
 const id = '11111111-1111-4111-8111-111111111111'
-const owner = { id, email: 'owner@example.test', fullName: 'Owner', role: 'business_owner' as const, permissions: ['users.read', 'users.create', 'users.manage'] }
+const owner = { id, email: 'owner@example.test', fullName: 'Owner', role: 'business_owner', permissions: ['users.read', 'users.create', 'users.manage'] }
 beforeEach(() => { vi.restoreAllMocks() })
 
 describe('authentication and authorization', () => {

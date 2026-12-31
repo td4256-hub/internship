@@ -1,6 +1,6 @@
 import { Pool } from 'pg'
 import { readFileSync } from 'node:fs'
-import { hasExcessRuntimePrivileges, runtimePrivilegeQuery, type RuntimePrivilege } from './runtime-privileges.js'
+import { hasExcessRuntimePrivileges, runtimePrivilegeQuery } from './runtime-privileges.js'
 import { env } from './env.js'
 
 const url = env.RUNTIME_DATABASE_URL ? new URL(env.RUNTIME_DATABASE_URL) : null
@@ -16,7 +16,7 @@ export async function validateRuntimeDatabase() {
     rolbypassrls, rolsuper, rolcanlogin FROM pg_roles WHERE rolname = current_user`)
   const row = result.rows[0]
   if (!row?.member || row.rolbypassrls || row.rolsuper || !row.rolcanlogin) throw new Error('Runtime database login lacks restricted vhir_runtime membership')
-  const excess = await runtimePool.query<RuntimePrivilege>(runtimePrivilegeQuery)
+  const excess = await runtimePool.query(runtimePrivilegeQuery)
   if (hasExcessRuntimePrivileges(excess.rows)) throw new Error('Runtime database login has excess application table privileges')
 }
 export async function closeRuntimeDatabase() { await runtimePool?.end() }
