@@ -8,7 +8,7 @@ export function financeController(action) {
       const data = await action(req)
 
       res.status(200).json({ data })
-    } catch (e) {console.error('FINANCE API ERROR:', e);
+    } catch (e) {
       const issue = e instanceof z.ZodError ? e.issues[0] : null
 
       const status = issue

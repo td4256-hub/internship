@@ -227,6 +227,7 @@
   }
 }
 @media (max-width: 767px) {
-  .sales nav p { flex: 1 0 65%; padding-top: 10px; }
-  .sales nav button[aria-pressed] { flex: 1; justify-content: center; }
+  .sales nav p { flex: 1 0 100%; padding-top: 10px; }
+  .sales nav button[aria-pressed] { flex: 1 1 calc(33.333% - 4px); justify-content: center; white-space: nowrap; }
+  .sales nav svg { flex: none; }
 }

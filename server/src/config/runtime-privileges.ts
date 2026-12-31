@@ -9,18 +9,14 @@ export const runtimeGrants: Record<string, { select?: boolean; insert?: string[]
     update: ['customer_id','invoice_date','due_date','discount_percent','demo_tax_percent','subtotal','discount_amount','tax_amount','revision','invoice_status','approval_status','submitted_by','submitted_at'] },
   invoice_items: { select: true, insert: ['invoice_id','product_id','quantity','unit_price'], delete: true },
   approval_history: { select: true, insert: ['invoice_id','submission_number','event_type','submitted_by','submitted_at'] },
-   payments: {
-  select: true,
-},
-invoice_outstanding: {
-  select: true,
-},
- 
+  payments: { select: true },
+  invoice_outstanding: { select: true },
 }
-export interface RuntimePrivilege { table: string; column: string; operation: string; allowed: boolean; owned: boolean; rls: boolean }
+export interface RuntimePrivilege { table: string; column: string; operation: string; allowed: boolean; owned: boolean; rls: boolean; kind?: string; security_invoker?: boolean }
 export function hasExcessRuntimePrivileges(rows: RuntimePrivilege[]) {
   return rows.some(row => {
-    if (row.owned || (!row.rls && row.allowed)) return true
+    const protectedView = row.kind === 'v' && row.security_invoker === true && row.operation === 'SELECT' && row.table === 'invoice_outstanding'
+    if (row.owned || (!row.rls && row.allowed && !protectedView)) return true
     if (!row.allowed) return false
     const grant = runtimeGrants[row.table]
     if (row.operation === 'SELECT') return !grant?.select
@@ -30,6 +26,7 @@ export function hasExcessRuntimePrivileges(rows: RuntimePrivilege[]) {
   })
 }
 export const runtimePrivilegeQuery = `SELECT c.relname AS table, a.attname AS column, op.operation,
+  c.relkind AS kind, coalesce('security_invoker=true' = ANY(c.reloptions), false) AS security_invoker,
   CASE WHEN op.operation IN ('DELETE','TRUNCATE','REFERENCES','TRIGGER')
     THEN has_table_privilege(current_user,c.oid,op.operation)
     ELSE has_column_privilege(current_user,c.oid,a.attnum,op.operation) END AS allowed,
